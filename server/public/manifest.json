@@ -1,0 +1,33 @@
+{
+  "id": "/",
+  "name": "SafePulse — Guardian Network",
+  "short_name": "SafePulse",
+  "description": "Personal safety, live GPS radar tracing, and 1-tap SOS WhatsApp guardian alert platform.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#060A07",
+  "theme_color": "#060A07",
+  "categories": ["lifestyle", "utilities", "social"],
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

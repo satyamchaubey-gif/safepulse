@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AccountType {
+  USER
+  GUARDIAN
+  CHILD
+  ADMIN
+}
+
+enum SessionStatus {
+  CREATED
+  ACTIVATING
+  ACTIVE
+  CANCELLED
+  RESOLVED
+  EXPIRED
+}
+
+enum RelationshipStatus {
+  PENDING
+  ACTIVE
+  REVOKED
+}
+
+enum CheckInStatus {
+  ACTIVE
+  COMPLETED
+  MISSED
+  CANCELLED
+}
+
+enum NotificationChannel {
+  PUSH
+  SMS
+  EMAIL
+}
+
+enum NotificationStatus {
+  PENDING
+  SENDING
+  SENT
+  DELIVERED
+  FAILED
+}
+
+model User {
+  id            String    @id @default(uuid())
+  email         String    @unique
+  phone         String    @unique
+  passwordHash  String
+  role          AccountType @default(USER)
+  isVerified    Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  lastLoginAt   DateTime?
+
+  profile       Profile?
+  contacts      EmergencyContact[]
+  devices       Device[]
+
+  // Relationships
+  guardianOf    GuardianChildRelationship[] @relation("GuardianRelation")
+  childOf       GuardianChildRelationship[] @relation("ChildRelation")
+
+  emergencySessions EmergencySession[]
+  checkIns      CheckIn[]
+}
+
+model Profile {
+  id                  String   @id @default(uuid())
+  userId              String   @unique
+  user                User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  fullName            String
+  emergencyBloodGroup String?
+  profilePhoto        String?
+  whatsappNumber      String?
+  homeAddress         String?
+  medicalNotes        String?
+  emergencyPin        String?  @default("1234")
+  safetyCheckFrequency String? @default("30m")
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model EmergencyContact {
+  id                     String              @id @default(uuid())
+  userId                 String
+  user                   User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                   String
+  relationship           String
+  phone                  String
+  whatsappNumber         String?
+  email                  String?
+  isVerified             Boolean             @default(false)
+  priority               Int                 @default(1)
+  notificationPreference NotificationChannel @default(PUSH)
+  createdAt              DateTime            @default(now())
+  updatedAt              DateTime            @updatedAt
+}
+
+model GuardianChildRelationship {
+  id         String             @id @default(uuid())
+  guardianId String
+  guardian   User               @relation("GuardianRelation", fields: [guardianId], references: [id])
+  childId    String
+  child      User               @relation("ChildRelation", fields: [childId], references: [id])
+  status     RelationshipStatus @default(PENDING)
+  createdAt  DateTime           @default(now())
+  updatedAt  DateTime           @updatedAt
+
+  @@unique([guardianId, childId])
+}
+
+model EmergencySession {
+  id                String             @id @default(uuid())
+  userId            String
+  user              User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  status            SessionStatus      @default(CREATED)
+  emergencyType     String?
+  startedAt         DateTime           @default(now())
+  activatedAt       DateTime?
+  endedAt           DateTime?
+  lastLatitude      Float?
+  lastLongitude     Float?
+  lastLocationAccuracy Float?
+  lastLocationAt    DateTime?
+  batteryLevel      Int?
+  networkStatus     String?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+
+  locationUpdates   LocationUpdate[]
+  accessTokens      EmergencyAccessToken[]
+}
+
+model LocationUpdate {
+  id                 String           @id @default(uuid())
+  emergencySessionId String
+  session            EmergencySession @relation(fields: [emergencySessionId], references: [id], onDelete: Cascade)
+  latitude           Float
+  longitude          Float
+  accuracy           Float?
+  speed              Float?
+  heading            Float?
+  batteryLevel       Int?
+  timestamp          DateTime        @default(now())
+
+  @@index([emergencySessionId])
+  @@index([timestamp])
+}
+
+model Notification {
+  id                  String              @id @default(uuid())
+  userId              String
+  emergencySessionId  String?
+  recipientContactId  String?
+  channel             NotificationChannel @default(PUSH)
+  status              NotificationStatus  @default(PENDING)
+  message             String?
+  sentAt              DateTime?
+  deliveredAt         DateTime?
+  failedAt            DateTime?
+  errorMessage        String?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+}
+
+model CheckIn {
+  id                   String        @id @default(uuid())
+  userId               String
+  user                 User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title                String
+  destinationLatitude Float
+  destinationLongitude Float
+  expectedArrival      DateTime
+  status               CheckInStatus @default(ACTIVE)
+  completedAt          DateTime?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @updatedAt
+}
+
+model Device {
+  id               String   @id @default(uuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceIdentifier String   @unique
+  platform         String
+  pushToken        String?
+  lastSeenAt       DateTime @updatedAt
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}
+
+model EmergencyAccessToken {
+  id                 String           @id @default(uuid())
+  emergencySessionId String
+  session            EmergencySession @relation(fields: [emergencySessionId], references: [id], onDelete: Cascade)
+  tokenHash          String           @unique
+  expiresAt          DateTime
+  revokedAt          DateTime?
+  createdAt          DateTime         @default(now())
+}
