@@ -949,6 +949,37 @@
         </div>
       </div>
 
+      <!-- FORM C: 6-DIGIT EMAIL OTP VERIFICATION -->
+      <div id="auth-verify-form" style="display: none; background: rgba(11, 18, 13, 0.92); border: 1px solid rgba(34, 197, 94, 0.28); border-radius: 18px; padding: 18px; margin-top: 6px;">
+        <div style="text-align: center; margin-bottom: 14px;">
+          <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:5px 11px; border-radius:9999px; margin-bottom:10px;">
+            ✉️ Email Verification Required
+          </div>
+          <h3 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 6px;">Enter 6-Digit OTP</h3>
+          <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">
+            We sent a verification code to<br>
+            <strong id="verify-target-email" style="color: var(--accent-success-light);">user@gmail.com</strong>
+          </p>
+        </div>
+
+        <div class="input-group" style="margin-bottom: 14px;">
+          <input type="text" id="verify-otp-input" class="input-box" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="text-align: center; font-size: 24px; font-weight: 800; letter-spacing: 8px; font-variant-numeric: tabular-nums; padding: 14px 12px;">
+        </div>
+
+        <button type="button" class="btn btn-primary" onclick="handleVerifyEmailOtp()" style="padding: 12px; font-size: 14px; width: 100%;">
+          Verify & Enter SafePulse
+        </button>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px;">
+          <button type="button" id="btn-resend-otp" onclick="handleResendOtp()" style="background: none; border: none; color: var(--accent-success-light); font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 0;">
+            Resend Code
+          </button>
+          <button type="button" onclick="cancelVerifyEmailMode()" style="background: none; border: none; color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 0;">
+            ← Back to Sign In
+          </button>
+        </div>
+      </div>
+
       <div style="text-align: center; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
         <p style="font-size: 11px; color: var(--text-muted);">
           Protected by End-to-End Encryption & PostgreSQL Audit Trail
@@ -2235,13 +2266,21 @@
     // ==========================================
     // AUTHORIZATION SYSTEM & PORTAL LOGIC
     // ==========================================
+    let pendingVerifyEmail = '';
+    let pendingVerifyPassword = '';
+    let resendOtpTimer = null;
+
     function switchAuthTab(tab) {
       const btnSignin = document.getElementById('btn-tab-signin');
       const btnReg = document.getElementById('btn-tab-register');
       const formSignin = document.getElementById('auth-signin-form');
       const formReg = document.getElementById('auth-register-form');
+      const formVerify = document.getElementById('auth-verify-form');
+      const tabSwitch = document.querySelector('.auth-tab-switch');
       const errorBanner = document.getElementById('auth-error-banner');
       errorBanner.style.display = 'none';
+      if (formVerify) formVerify.style.display = 'none';
+      if (tabSwitch) tabSwitch.style.display = 'grid';
 
       if (tab === 'signin') {
         btnSignin.classList.add('active');
@@ -2253,6 +2292,147 @@
         btnSignin.classList.remove('active');
         formReg.style.display = 'block';
         formSignin.style.display = 'none';
+      }
+    }
+
+    function startResendCooldown(seconds = 45) {
+      const btn = document.getElementById('btn-resend-otp');
+      if (!btn) return;
+      if (resendOtpTimer) clearInterval(resendOtpTimer);
+      let remaining = seconds;
+      const updateBtn = () => {
+        if (remaining > 0) {
+          btn.disabled = true;
+          btn.style.opacity = '0.5';
+          btn.style.cursor = 'not-allowed';
+          btn.innerText = `Resend Code (${remaining}s)`;
+        } else {
+          clearInterval(resendOtpTimer);
+          resendOtpTimer = null;
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          btn.style.cursor = 'pointer';
+          btn.innerText = 'Resend Code';
+        }
+      };
+      updateBtn();
+      resendOtpTimer = setInterval(() => {
+        remaining -= 1;
+        updateBtn();
+      }, 1000);
+    }
+
+    function openVerifyEmailMode(email, passwordForCache, devOtp) {
+      pendingVerifyEmail = email;
+      pendingVerifyPassword = passwordForCache || '';
+      const tabSwitch = document.querySelector('.auth-tab-switch');
+      const formSignin = document.getElementById('auth-signin-form');
+      const formReg = document.getElementById('auth-register-form');
+      const formVerify = document.getElementById('auth-verify-form');
+      const targetEl = document.getElementById('verify-target-email');
+      const otpInput = document.getElementById('verify-otp-input');
+
+      document.getElementById('auth-error-banner').style.display = 'none';
+      if (tabSwitch) tabSwitch.style.display = 'none';
+      if (formSignin) formSignin.style.display = 'none';
+      if (formReg) formReg.style.display = 'none';
+      if (targetEl) targetEl.innerText = email;
+      if (formVerify) formVerify.style.display = 'block';
+      if (otpInput) {
+        otpInput.value = devOtp || '';
+        setTimeout(() => otpInput.focus(), 80);
+      }
+      startResendCooldown(45);
+      if (devOtp) {
+        showToast('DEV OTP pre-filled: ' + devOtp);
+      }
+    }
+
+    function cancelVerifyEmailMode() {
+      if (resendOtpTimer) {
+        clearInterval(resendOtpTimer);
+        resendOtpTimer = null;
+      }
+      pendingVerifyEmail = '';
+      pendingVerifyPassword = '';
+      switchAuthTab('signin');
+    }
+
+    async function handleVerifyEmailOtp() {
+      const otpInput = document.getElementById('verify-otp-input');
+      const otp = otpInput ? otpInput.value.trim() : '';
+      if (!/^\d{6}$/.test(otp)) {
+        showAuthError('Please enter the 6-digit verification code from your email.');
+        return;
+      }
+
+      document.getElementById('auth-error-banner').style.display = 'none';
+      showToast('Verifying code...');
+      try {
+        const res = await fetchWithTimeout('/api/auth/verify-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pendingVerifyEmail, otp })
+        }, 8000);
+        const data = await res.json();
+
+        if (!res.ok || !data.accessToken) {
+          showAuthError(data.message || 'Invalid or expired verification code.');
+          return;
+        }
+
+        if (resendOtpTimer) {
+          clearInterval(resendOtpTimer);
+          resendOtpTimer = null;
+        }
+
+        authToken = data.accessToken;
+        currentUser = data.user;
+        if (data.profile) currentProfile = data.profile;
+        isOfflineCacheMode = false;
+        localStorage.setItem('safepulse_token', authToken);
+        SafePulseCache.saveSession(
+          data.user,
+          data.profile,
+          data.contacts || [],
+          { identifier: data.user.email, password: pendingVerifyPassword }
+        );
+        pendingVerifyEmail = '';
+        pendingVerifyPassword = '';
+
+        showToast('✅ Email Verified & Profile Armed');
+        enterApplication();
+      } catch (err) {
+        console.error(err);
+        showAuthError('Verification request timed out. Check connection and retry.');
+      }
+    }
+
+    async function handleResendOtp() {
+      if (!pendingVerifyEmail) return;
+      document.getElementById('auth-error-banner').style.display = 'none';
+      showToast('Sending fresh verification code...');
+      try {
+        const res = await fetchWithTimeout('/api/auth/resend-otp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: pendingVerifyEmail })
+        }, 8000);
+        const data = await res.json();
+        if (!res.ok) {
+          showAuthError(data.message || 'Unable to resend code right now.');
+          return;
+        }
+        startResendCooldown(45);
+        if (data.devOtp) {
+          document.getElementById('verify-otp-input').value = data.devOtp;
+          showToast('DEV OTP resent: ' + data.devOtp);
+        } else {
+          showToast('✉️ Fresh code sent to ' + pendingVerifyEmail);
+        }
+      } catch (err) {
+        console.error(err);
+        showAuthError('Failed to reach server while resending code.');
       }
     }
 
@@ -2299,6 +2479,12 @@
         clearTimeout(slowTimer);
         const data = await res.json();
 
+        if (res.status === 403 && data.requiresVerification) {
+          openVerifyEmailMode(data.email || identifier, password, data.devOtp);
+          showToast('✉️ Please verify your email OTP to continue');
+          return;
+        }
+
         if (!res.ok || !data.accessToken) {
           showAuthError(data.message || 'Authentication failed. Please verify credentials.');
           return;
@@ -2329,7 +2515,7 @@
           enterApplication();
           return;
         }
-        showAuthError('Database not responding (timeout). Tap 🌐 Server below to verify URL, or use 1-Tap Demo.');
+        showAuthError('Database not responding (timeout). Please check your internet connection and retry.');
       }
     }
 
@@ -2372,6 +2558,14 @@
         }, 9000);
 
         const data = await res.json();
+        if (res.ok && data.requiresVerification) {
+          openVerifyEmailMode(data.email || email, password, data.devOtp);
+          if (!data.devOtp) {
+            showToast('✉️ Verification code sent to ' + (data.email || email));
+          }
+          return;
+        }
+
         if (!res.ok || !data.accessToken) {
           showAuthError(data.message || 'Registration failed. User may already exist.');
           return;

@@ -51,15 +51,18 @@ enum NotificationStatus {
 }
 
 model User {
-  id            String    @id @default(uuid())
-  email         String    @unique
-  phone         String    @unique
-  passwordHash  String
-  role          AccountType @default(USER)
-  isVerified    Boolean   @default(false)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
-  lastLoginAt   DateTime?
+  id                String    @id @default(uuid())
+  email             String    @unique
+  phone             String    @unique
+  passwordHash      String
+  role              AccountType @default(USER)
+  isVerified        Boolean   @default(false)
+  emailOtpHash      String?
+  emailOtpExpiresAt DateTime?
+  emailOtpSentAt    DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  lastLoginAt       DateTime?
 
   profile       Profile?
   contacts      EmergencyContact[]
