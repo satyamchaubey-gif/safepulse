@@ -1593,10 +1593,46 @@
       </div>
     </div>
 
+    <!-- APP UPDATE AVAILABLE POPUP MODAL -->
+    <div class="modal-overlay" id="app-update-modal">
+      <div class="modal-sheet" style="background: #0B120D; border-top: 2px solid var(--accent-success);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+          <span class="badge badge-green">🚀 APP UPDATE</span>
+          <span id="update-version-pill" style="font-size: 11px; font-weight: 800; color: var(--accent-success-light); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); padding: 4px 10px; border-radius: 9999px;">
+            v1.1.0
+          </span>
+        </div>
+        <h3 id="update-modal-title" style="font-size: 20px; font-weight: 800; color: #FFFFFF; margin-bottom: 6px;">
+          SafePulse Update Available
+        </h3>
+        <p style="font-size: 12px; color: var(--text-secondary); margin-bottom: 14px;">
+          Installed: <strong id="update-current-ver" style="color: #E2E8F0;">v1.1.0</strong> → Latest: <strong id="update-latest-ver" style="color: var(--accent-success-light);">v1.1.2</strong>
+        </p>
+
+        <div style="background: #060A07; border: 1px solid var(--border-subtle); border-radius: 14px; padding: 12px 14px; margin-bottom: 16px;">
+          <div style="font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px;">
+            What's New
+          </div>
+          <ul id="update-notes-list" style="margin: 0; padding-left: 18px; font-size: 12px; color: var(--text-primary); line-height: 1.65;"></ul>
+        </div>
+
+        <div style="display:flex; gap: 10px;">
+          <button type="button" id="btn-dismiss-app-update" class="btn btn-secondary" onclick="dismissAppUpdateModal()" style="width: 38%;">
+            Later
+          </button>
+          <button type="button" class="btn btn-primary" onclick="openAppUpdateDownload()" style="flex: 1;">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            Download Update
+          </button>
+        </div>
+      </div>
+    </div>
+
   </div>
 
   <script>
     // Capacitor Native APK Bridge + Dynamic Server URL Routing
+    const APP_VERSION = '1.1.0';
     const DEFAULT_CLOUD_SERVER = 'https://safepulse-server.onrender.com';
     const isCapacitorNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 
@@ -2648,10 +2684,89 @@
       showToast('Signed Out of SafePulse');
     }
 
+    let pendingAppUpdateUrl = '';
+    let pendingAppUpdateVersion = '';
+
+    function compareSemver(a, b) {
+      const pa = String(a || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+      const pb = String(b || '0').replace(/^v/i, '').split('.').map(n => parseInt(n, 10) || 0);
+      const len = Math.max(pa.length, pb.length, 3);
+      for (let i = 0; i < len; i++) {
+        const va = pa[i] || 0;
+        const vb = pb[i] || 0;
+        if (va > vb) return 1;
+        if (va < vb) return -1;
+      }
+      return 0;
+    }
+
+    function showAppUpdateModal(info) {
+      const modal = document.getElementById('app-update-modal');
+      if (!modal || !info) return;
+      pendingAppUpdateVersion = info.latestVersion || '';
+      pendingAppUpdateUrl = info.downloadUrl || '';
+
+      const mustUpdate = !!info.forceUpdate || (info.minSupportedVersion && compareSemver(APP_VERSION, info.minSupportedVersion) < 0);
+      document.getElementById('update-version-pill').innerText = 'v' + pendingAppUpdateVersion;
+      document.getElementById('update-modal-title').innerText = info.releaseTitle || 'SafePulse Update Available';
+      document.getElementById('update-current-ver').innerText = 'v' + APP_VERSION;
+      document.getElementById('update-latest-ver').innerText = 'v' + pendingAppUpdateVersion;
+
+      const listEl = document.getElementById('update-notes-list');
+      listEl.innerHTML = '';
+      const lines = String(info.releaseNotes || 'Performance & security improvements')
+        .split(/\n|\|/)
+        .map(s => s.replace(/^[•\-\*]\s*/, '').trim())
+        .filter(Boolean);
+      lines.forEach(line => {
+        const li = document.createElement('li');
+        li.textContent = line;
+        listEl.appendChild(li);
+      });
+
+      const laterBtn = document.getElementById('btn-dismiss-app-update');
+      if (laterBtn) laterBtn.style.display = mustUpdate ? 'none' : 'inline-flex';
+      modal.classList.add('active');
+    }
+
+    function dismissAppUpdateModal() {
+      const modal = document.getElementById('app-update-modal');
+      if (modal) modal.classList.remove('active');
+      if (pendingAppUpdateVersion) {
+        sessionStorage.setItem('safepulse_update_dismissed_' + pendingAppUpdateVersion, '1');
+      }
+    }
+
+    function openAppUpdateDownload() {
+      const url = pendingAppUpdateUrl;
+      if (!url || !/^https?:\/\//i.test(url)) {
+        showToast('Invalid download link configured');
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
+    }
+
+    async function checkForAppUpdate() {
+      try {
+        const res = await fetchWithTimeout('/api/app-version', {}, 5000);
+        if (!res.ok) return;
+        const info = await res.json();
+        if (!info || !info.latestVersion) return;
+        if (compareSemver(info.latestVersion, APP_VERSION) <= 0) return;
+
+        const mustUpdate = !!info.forceUpdate || (info.minSupportedVersion && compareSemver(APP_VERSION, info.minSupportedVersion) < 0);
+        if (!mustUpdate && sessionStorage.getItem('safepulse_update_dismissed_' + info.latestVersion) === '1') {
+          return;
+        }
+        showAppUpdateModal(info);
+      } catch (e) {}
+    }
+
     // App Startup Validation (with pre-warm ping + cached instant restore)
     async function startupCheck() {
-      // Pre-warm Render/backend right away while user sees screen
+      // Pre-warm Render/backend right away & check remote APK update version
       fetchWithTimeout('/health', {}, 6000).catch(() => {});
+      checkForAppUpdate();
 
       if (authToken) {
         const cachedUser = SafePulseCache.getJson('safepulse_cache_user');

@@ -51,6 +51,28 @@ app.get('/health', (req, res) => {
   res.json({ status: 'OK', service: 'SafePulse Guardian Server', timestamp: new Date().toISOString() });
 });
 
+// Remote App Version Check for In-App Update Popup
+app.get('/api/app-version', (req, res) => {
+  const defaultNotes = [
+    '6-Digit Email OTP Verification via Brevo',
+    'Cleaner Login & Registration Flow',
+    'Unified Emerald Header Action Buttons',
+    'Local Plus Jakarta Sans Typography & Stability Fixes',
+  ].join('\n');
+
+  res.json({
+    latestVersion: (process.env.LATEST_APP_VERSION || '1.1.0').trim(),
+    minSupportedVersion: (process.env.MIN_APP_VERSION || '1.0.0').trim(),
+    forceUpdate: String(process.env.FORCE_APP_UPDATE || '').toLowerCase() === 'true',
+    releaseTitle: (process.env.APP_UPDATE_TITLE || 'SafePulse Update Available').trim(),
+    releaseNotes: (process.env.APP_UPDATE_NOTES || defaultNotes).trim(),
+    downloadUrl: (
+      process.env.APK_DOWNLOAD_URL ||
+      'https://github.com/satyamchaubey-gif/safepulse/releases/download/latest/SafePulse-Standalone.apk'
+    ).trim(),
+  });
+});
+
 // Interactive Web Live Guardian Emergency Tracker
 app.get('/track/:sessionId', (req, res) => {
   const sessionId = req.params.sessionId;

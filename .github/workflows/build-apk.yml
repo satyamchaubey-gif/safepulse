@@ -8,6 +8,8 @@ on:
 jobs:
   build-android-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -55,3 +57,10 @@ jobs:
           name: SafePulse-Standalone-APK
           path: SafePulse-Standalone.apk
           retention-days: 30
+
+      - name: Publish Public Latest APK Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "SafePulse Android APK (Latest)" --notes "Latest standalone SafePulse Android APK build."
+          gh release upload latest SafePulse-Standalone.apk --clobber
