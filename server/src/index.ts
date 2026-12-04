@@ -20,7 +20,7 @@ const PORT = process.env.PORT || 3000;
 
 app.set('trust proxy', 1);
 app.use(cors());
-app.use(express.json());
+app.use(express.json({ limit: '2mb' }));
 
 // Serve Mobile Client Web App (allow dotfiles so /.well-known/assetlinks.json works for Android TWA APK)
 app.use(express.static(path.join(__dirname, '../public'), { dotfiles: 'allow' }));
@@ -388,7 +388,12 @@ app.get('/track/:sessionId', (req, res) => {
 
         const name = profile?.fullName || user?.email || 'SafePulse User';
         document.getElementById('user-name').innerText = name;
-        document.getElementById('avatar').innerText = name.charAt(0).toUpperCase();
+        const avatarEl = document.getElementById('avatar');
+        if (profile?.profilePhoto) {
+          avatarEl.innerHTML = '<img src="' + profile.profilePhoto + '" alt="Profile" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" onerror="this.parentElement.innerText=\\'' + name.charAt(0).toUpperCase() + '\\'" />';
+        } else {
+          avatarEl.innerText = name.charAt(0).toUpperCase();
+        }
         document.getElementById('user-phone').innerText = user?.phone || 'Protected Member';
         document.getElementById('victim-phone').innerText = user?.phone || 'N/A';
         const waNum = profile?.whatsappNumber || user?.phone || '';

@@ -689,6 +689,58 @@
       0% { transform: scale(0.5); opacity: 1; }
       100% { transform: scale(2.5); opacity: 0; }
     }
+
+    /* Instagram-Style Profile Avatar Ring */
+    .ig-avatar-ring {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3px;
+      border-radius: 50%;
+      background: conic-gradient(from 140deg, #22C55E, #10B981, #4ADE80, #059669, #22C55E);
+      box-shadow: 0 6px 20px rgba(34, 197, 94, 0.25);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.15s ease;
+    }
+    .ig-avatar-ring:active {
+      transform: scale(0.95);
+    }
+    .ig-avatar-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: #060A07;
+      border: 2.5px solid #060A07;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #F2FDF5;
+      font-weight: 800;
+    }
+    .ig-avatar-inner img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+    .ig-cam-badge {
+      position: absolute;
+      bottom: -2px;
+      right: -2px;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #22C55E;
+      color: #031208;
+      border: 2px solid #060A07;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55);
+    }
   </style>
 </head>
 <body>
@@ -801,6 +853,20 @@
 
       <!-- FORM B: REGISTER NEW SAFETY PROFILE -->
       <div id="auth-register-form" style="display: none;">
+        <div style="display:flex; flex-direction:column; align-items:center; margin-bottom: 14px;">
+          <div class="ig-avatar-ring" style="width:78px; height:78px;" onclick="openAvatarPicker('register')" title="Add Profile Photo">
+            <div class="ig-avatar-inner" id="reg-avatar-preview" style="font-size:24px;">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            </div>
+            <div class="ig-cam-badge">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            </div>
+          </div>
+          <button type="button" onclick="openAvatarPicker('register')" style="background:none; border:none; color:var(--accent-success-light); font-size:12px; font-weight:700; margin-top:7px; cursor:pointer;">
+            Add Profile Photo
+          </button>
+        </div>
+
         <div class="input-group">
           <label class="input-label">Full Legal Name</label>
           <input type="text" id="reg-fullname" class="input-box" placeholder="e.g. Priya Sharma">
@@ -913,8 +979,10 @@
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                 Sign Out
               </button>
-              <div onclick="switchTab('profile')" style="width: 38px; height: 38px; border-radius: 12px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; border: 1px solid var(--border-subtle); cursor:pointer;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <div onclick="switchTab('profile')" class="ig-avatar-ring" style="width: 42px; height: 42px; padding: 2px;" title="Safety Profile">
+                <div class="ig-avatar-inner" id="header-avatar-btn" style="font-size:15px; border-width:2px;">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                </div>
               </div>
             </div>
           </div>
@@ -1213,16 +1281,26 @@
 
           <div class="card">
             <div style="display:flex; align-items:center; gap: 14px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border-subtle);">
-              <div style="width: 56px; height: 56px; border-radius: 18px; background: linear-gradient(135deg, #EF4444, #DC2626); color: #FFF; font-size: 22px; font-weight: 800; display:flex; align-items:center; justify-content:center; box-shadow: 0 4px 12px var(--accent-danger-glow);">
-                P
+              <div class="ig-avatar-ring" style="width: 72px; height: 72px;" onclick="openAvatarPicker('profile')" title="Change Profile Photo">
+                <div class="ig-avatar-inner" id="profile-avatar-display" style="font-size: 24px;">
+                  P
+                </div>
+                <div class="ig-cam-badge">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+                </div>
               </div>
-              <div>
+              <div style="flex:1;">
                 <div style="display:flex; align-items:center; gap: 6px;">
                   <h3 style="font-size: 17px; font-weight: 800; color: #FFF;" id="profile-name-display">Priya Sharma</h3>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="#10B981"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                 </div>
                 <div style="font-size: 12px; color: var(--text-secondary);" id="profile-email-display">priya@safepulse.org</div>
-                <span class="badge badge-green" style="margin-top: 4px;">PostgreSQL Synced</span>
+                <div style="display:flex; align-items:center; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
+                  <span class="badge badge-green">PostgreSQL Synced</span>
+                  <button type="button" onclick="openAvatarPicker('profile')" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:10px; font-weight:800; padding:3px 9px; border-radius:9999px; cursor:pointer;">
+                    📷 Edit Photo
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1517,6 +1595,40 @@
         <div style="display:flex; gap: 8px;">
           <button class="btn btn-secondary" onclick="closeAddCheckInModal()">Cancel</button>
           <button class="btn btn-safe" onclick="saveNewCheckIn()">Start Safe Arrival Watch</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- INSTAGRAM-STYLE PROFILE PHOTO PICKER MODAL -->
+    <div class="modal-overlay" id="avatar-picker-modal" onclick="if(event.target===this) closeAvatarPicker()">
+      <div class="modal-sheet">
+        <div style="width:38px; height:4px; border-radius:2px; background:rgba(255,255,255,0.2); margin:0 auto 14px auto;"></div>
+        <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 4px; text-align:center;">Change Profile Photo</h3>
+        <p style="font-size: 11px; color: var(--text-secondary); text-align:center; margin-bottom: 16px;">
+          Auto-cropped to square & synced to your Safety Profile & Guardian Tracker.
+        </p>
+
+        <input type="file" id="avatar-camera-input" accept="image/*" capture="user" style="display:none;" onchange="handleAvatarFileSelected(event)">
+        <input type="file" id="avatar-gallery-input" accept="image/*" style="display:none;" onchange="handleAvatarFileSelected(event)">
+
+        <div style="display:flex; flex-direction:column; gap: 9px;">
+          <button class="btn btn-primary" onclick="document.getElementById('avatar-camera-input').click()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Take Selfie / Camera
+          </button>
+          <button class="btn btn-secondary" onclick="document.getElementById('avatar-gallery-input').click()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            Choose from Phone Gallery
+          </button>
+          <button class="btn btn-secondary" onclick="promptAvatarUrl()">
+            🔗 Paste Image URL
+          </button>
+          <button class="btn btn-secondary" onclick="removeAvatarPhoto()" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.35);">
+            🗑️ Remove Current Photo
+          </button>
+          <button class="btn btn-secondary" onclick="closeAvatarPicker()" style="margin-top:4px; opacity:0.8;">
+            Cancel
+          </button>
         </div>
       </div>
     </div>
@@ -2334,6 +2446,7 @@
             emergencyBloodGroup,
             emergencyPin,
             medicalNotes,
+            profilePhoto: pendingRegisterPhoto || undefined,
             role: 'USER'
           })
         }, 9000);
@@ -2425,6 +2538,8 @@
       currentUser = null;
       currentProfile = null;
       currentSessionId = null;
+      pendingRegisterPhoto = '';
+      applyAvatarUi('', 'U');
       appBreadcrumbPath = [];
       emergencyBreadcrumbPath = [];
       refreshGuardianLinks();
@@ -2514,6 +2629,7 @@
       if (prof.whatsappNumber) {
         document.getElementById('diag-wa-text').innerText = 'Armed (' + prof.whatsappNumber + ')';
       }
+      applyAvatarUi(prof.profilePhoto || '', prof.fullName || 'Member');
     }
 
     async function loadDashboardData() {
@@ -3112,6 +3228,7 @@ ${trackingUrl}
 
       document.getElementById('profile-name-display').innerText = prof.fullName || 'Priya Sharma';
       document.getElementById('profile-email-display').innerText = prof.user?.email || currentUser?.email || 'priya@safepulse.org';
+      applyAvatarUi(prof.profilePhoto || '', prof.fullName || 'Priya Sharma');
     }
 
     async function loadProfile() {
@@ -3146,6 +3263,7 @@ ${trackingUrl}
       const optimistic = {
         ...(currentProfile || {}),
         fullName, whatsappNumber, homeAddress, emergencyBloodGroup, emergencyPin, medicalNotes,
+        profilePhoto: currentProfile?.profilePhoto ?? null,
         user: { ...(currentUser || {}), email, phone }
       };
       SafePulseCache.saveSession(currentUser, optimistic, null);
@@ -3189,6 +3307,142 @@ ${trackingUrl}
     }
 
     // Register PWA Service Worker for Android Home-Screen / APK Wrapper
+    // --- INSTAGRAM-STYLE PROFILE PHOTO UPLOAD & CROPPING ---
+    let avatarPickerTarget = 'profile';
+    let pendingRegisterPhoto = '';
+
+    function applyAvatarUi(photoUrl, fullName) {
+      const initial = (fullName || 'P').trim().charAt(0).toUpperCase() || 'P';
+      const headerEl = document.getElementById('header-avatar-btn');
+      const profileEl = document.getElementById('profile-avatar-display');
+      const regEl = document.getElementById('reg-avatar-preview');
+
+      if (headerEl) {
+        if (photoUrl) {
+          headerEl.innerHTML = `<img src="${photoUrl}" alt="Profile" onerror="this.parentElement.innerText='${initial}'">`;
+        } else {
+          headerEl.innerText = initial;
+        }
+      }
+      if (profileEl) {
+        if (photoUrl) {
+          profileEl.innerHTML = `<img src="${photoUrl}" alt="Profile" onerror="this.parentElement.innerText='${initial}'">`;
+        } else {
+          profileEl.innerText = initial;
+        }
+      }
+      if (regEl && avatarPickerTarget === 'register') {
+        if (photoUrl) {
+          regEl.innerHTML = `<img src="${photoUrl}" alt="Preview">`;
+        } else {
+          regEl.innerHTML = `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`;
+        }
+      }
+    }
+
+    function openAvatarPicker(target = 'profile') {
+      avatarPickerTarget = target;
+      document.getElementById('avatar-picker-modal').style.display = 'flex';
+    }
+
+    function closeAvatarPicker() {
+      document.getElementById('avatar-picker-modal').style.display = 'none';
+    }
+
+    function cropAndCompressImage(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const size = 320;
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleAvatarFileSelected(event) {
+      const file = event.target.files && event.target.files[0];
+      event.target.value = '';
+      if (!file) return;
+      closeAvatarPicker();
+      showToast('Processing photo...');
+      try {
+        const dataUrl = await cropAndCompressImage(file);
+        await applyNewAvatarPhoto(dataUrl);
+      } catch (e) {
+        console.error(e);
+        showToast('Unable to read selected image');
+      }
+    }
+
+    async function promptAvatarUrl() {
+      const url = prompt('Paste image URL (https://...):', '');
+      if (!url || !url.trim()) return;
+      closeAvatarPicker();
+      await applyNewAvatarPhoto(url.trim());
+    }
+
+    async function removeAvatarPhoto() {
+      closeAvatarPicker();
+      await applyNewAvatarPhoto('');
+    }
+
+    async function applyNewAvatarPhoto(photoValue) {
+      if (avatarPickerTarget === 'register') {
+        pendingRegisterPhoto = photoValue;
+        applyAvatarUi(photoValue, document.getElementById('reg-fullname')?.value || 'U');
+        showToast(photoValue ? '📷 Profile Photo Ready' : 'Profile Photo Cleared');
+        return;
+      }
+
+      const updated = {
+        ...(currentProfile || {}),
+        profilePhoto: photoValue || null,
+        user: { ...(currentUser || {}), ...(currentProfile?.user || {}) }
+      };
+      currentProfile = updated;
+      SafePulseCache.saveSession(currentUser, updated, null);
+      applyAvatarUi(photoValue, updated.fullName || 'Member');
+
+      if (!authToken || authToken === 'cached_offline_session') {
+        showToast(photoValue ? '⚡ Photo Saved to Cache' : 'Photo Removed (Cache)');
+        return;
+      }
+
+      try {
+        const res = await fetchWithTimeout('/api/profile', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
+          body: JSON.stringify({ profilePhoto: photoValue })
+        }, 8000);
+        if (res.ok) {
+          currentProfile = await res.json();
+          SafePulseCache.saveSession(currentUser, currentProfile, null);
+          applyAvatarUi(currentProfile.profilePhoto || '', currentProfile.fullName || 'Member');
+          showToast(photoValue ? '✅ Profile Photo Updated!' : '🗑️ Profile Photo Removed');
+        } else {
+          showToast('Saved locally (Server sync failed)');
+        }
+      } catch (e) {
+        console.error(e);
+        showToast('⚡ Photo Saved Locally (Syncing later)');
+      }
+    }
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }

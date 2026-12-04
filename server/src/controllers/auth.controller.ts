@@ -17,6 +17,7 @@ export const register = async (req: Request, res: Response) => {
       emergencyBloodGroup,
       emergencyPin,
       medicalNotes,
+      profilePhoto,
     } = req.body;
 
     if (!email || !phone || !password || !fullName) {
@@ -53,6 +54,7 @@ export const register = async (req: Request, res: Response) => {
             emergencyBloodGroup: emergencyBloodGroup || 'B+',
             emergencyPin: emergencyPin || '4321',
             medicalNotes: medicalNotes || 'None',
+            profilePhoto: profilePhoto || null,
             safetyCheckFrequency: '15m',
           },
         },

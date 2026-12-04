@@ -69,7 +69,7 @@ export const updateProfile = async (req: Request, res: Response) => {
       where: { userId },
       update: {
         fullName,
-        profilePhoto,
+        profilePhoto: profilePhoto === '' ? null : profilePhoto,
         emergencyBloodGroup,
         whatsappNumber,
         homeAddress,
@@ -80,7 +80,7 @@ export const updateProfile = async (req: Request, res: Response) => {
       create: {
         userId,
         fullName: fullName || 'User',
-        profilePhoto,
+        profilePhoto: profilePhoto === '' ? null : profilePhoto,
         emergencyBloodGroup,
         whatsappNumber,
         homeAddress,
