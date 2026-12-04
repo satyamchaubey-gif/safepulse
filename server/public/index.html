@@ -187,7 +187,7 @@
     .screen-content {
       flex: 1;
       overflow-y: auto;
-      padding: 8px 18px 95px 18px;
+      padding: calc(14px + env(safe-area-inset-top, 0px)) 18px 95px 18px;
       position: relative;
       scrollbar-width: none;
     }
@@ -646,7 +646,7 @@
       flex: 1;
       display: flex;
       flex-direction: column;
-      padding: 16px 20px 30px 20px;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 20px 30px 20px;
       overflow-y: auto;
     }
     #auth-screen::-webkit-scrollbar { display: none; }
@@ -822,17 +822,6 @@
 
   <!-- Mobile Viewport Shell -->
   <div class="app-viewport" id="viewport">
-    
-    <!-- Phone Top Status Bar -->
-    <div class="status-bar">
-      <span id="clock-time" style="font-variant-numeric: tabular-nums; font-weight:700;">07:45</span>
-      <div class="notch"></div>
-      <div style="display:flex; align-items:center; gap:6px;">
-        <span style="font-size: 10px; font-weight:800; color:var(--accent-success);">5G</span>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="10" x="2" y="7" rx="2" ry="2"/><line x1="22" x2="22" y1="11" y2="13"/></svg>
-        <span id="battery-indicator" style="font-size:11px;">85%</span>
-      </div>
-    </div>
 
     <!-- Toast Notification -->
     <div class="toast-pill" id="app-toast">
@@ -953,11 +942,8 @@
           <input type="password" id="reg-password" class="input-box" placeholder="Min 6 characters">
         </div>
 
-        <div style="display:flex; gap: 8px; margin-top: 10px;">
-          <button class="btn btn-secondary" onclick="prefillSampleRegistration()" style="padding: 10px; font-size: 12px; width: 40%;">
-            Auto-Fill Demo
-          </button>
-          <button class="btn btn-safe" onclick="handleManualRegister()" style="padding: 10px; font-size: 13px; width: 60%;">
+        <div style="margin-top: 12px;">
+          <button class="btn btn-safe" onclick="handleManualRegister()" style="padding: 12px; font-size: 14px; width: 100%;">
             Register Profile
           </button>
         </div>
@@ -1898,17 +1884,10 @@
     if (navigator.getBattery) {
       navigator.getBattery().then(b => {
         currentBattery = Math.round(b.level * 100);
-        document.getElementById('battery-indicator').innerText = currentBattery + '%';
+        const batEl = document.getElementById('battery-indicator');
+        if (batEl) batEl.innerText = currentBattery + '%';
       });
     }
-
-    // Clock
-    function updateClock() {
-      const now = new Date();
-      document.getElementById('clock-time').innerText = now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    }
-    updateClock();
-    setInterval(updateClock, 1000);
 
     // Dynamic QR & Presentation Banner Sync
     try {
@@ -2411,21 +2390,6 @@
         console.error(err);
         showAuthError('Database did not respond during registration. Check internet/Server URL and retry.');
       }
-    }
-
-    // Pre-fill demo data for easy testing in 1 click
-    function prefillSampleRegistration() {
-      const rand = Math.floor(Math.random() * 900) + 100;
-      document.getElementById('reg-fullname').value = 'Riya Sen';
-      document.getElementById('reg-email').value = `riya.student${rand}@safepulse.org`;
-      document.getElementById('reg-phone').value = `+919811${rand}000`;
-      document.getElementById('reg-whatsapp').value = `+919811${rand}000`;
-      document.getElementById('reg-address').value = 'Flat 202, Metro View Apts, Rohini, New Delhi';
-      document.getElementById('reg-blood').value = 'O+';
-      document.getElementById('reg-pin').value = '9999';
-      document.getElementById('reg-medical').value = 'Asthmatic, carries inhaler';
-      document.getElementById('reg-password').value = 'safe2026';
-      showToast('Pre-filled sample student registration data');
     }
 
     // Transition from Auth Screen to Main Application
