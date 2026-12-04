@@ -4,7 +4,7 @@ import dotenv from 'dotenv';
 import path from 'path';
 import fs from 'fs';
 import bcrypt from 'bcrypt';
-import { PrismaClient } from '@prisma/client';
+import prisma from './lib/prisma';
 import authRoutes from './routes/auth.routes';
 import profileRoutes from './routes/profile.routes';
 import deviceRoutes from './routes/device.routes';
@@ -17,7 +17,6 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 3000;
-const prisma = new PrismaClient();
 
 app.set('trust proxy', 1);
 app.use(cors());

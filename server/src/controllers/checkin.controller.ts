@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
-import { PrismaClient, CheckInStatus } from '@prisma/client';
+import { CheckInStatus } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
 
 export const createCheckIn = async (req: AuthRequest, res: Response) => {
   try {

@@ -1,9 +1,9 @@
 import { Request, Response } from 'express';
-import { PrismaClient, SessionStatus, NotificationChannel, NotificationStatus } from '@prisma/client';
+import { SessionStatus, NotificationChannel, NotificationStatus } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
 import crypto from 'crypto';
+import prisma from '../lib/prisma';
 
-const prisma = new PrismaClient();
 const SERVER_PORT = process.env.PORT || 3000;
 
 interface RadarTrailPoint {

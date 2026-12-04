@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
-import { PrismaClient, RelationshipStatus } from '@prisma/client';
+import { RelationshipStatus } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
 
 export const inviteChild = async (req: AuthRequest, res: Response) => {
   try {

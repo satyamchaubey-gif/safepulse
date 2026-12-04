@@ -1572,12 +1572,130 @@
     // Automatically route /api/* calls to configured server when bundled in Capacitor APK
     const _nativeFetch = window.fetch.bind(window);
     window.fetch = function(input, init) {
-      if (typeof input === 'string' && input.startsWith('/api/')) {
+      if (typeof input === 'string' && (input.startsWith('/api/') || input === '/health')) {
         const base = getSavedServerUrl();
         if (base) input = base + input;
       }
       return _nativeFetch(input, init);
     };
+
+    // Fetch with timeout so login/DB requests never hang indefinitely on cold starts
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+
+    // Local Cache Memory Manager (instant 0ms UI + resilient fallback if DB is cold-starting/offline)
+    const DEMO_CACHE_SEED = {
+      'priya@safepulse.org': {
+        user: { id: 'demo-priya', email: 'priya@safepulse.org', phone: '+919876543210', role: 'USER' },
+        profile: {
+          fullName: 'Priya Sharma',
+          whatsappNumber: '+919876543210',
+          homeAddress: 'Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007',
+          emergencyBloodGroup: 'B+',
+          emergencyPin: '4321',
+          medicalNotes: 'Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy',
+          user: { id: 'demo-priya', email: 'priya@safepulse.org', phone: '+919876543210', role: 'USER' }
+        },
+        contacts: [
+          { id: 'c1', name: 'Mom (Sunita Sharma)', relationship: 'Mother', phone: '+919876511111', whatsappNumber: '+919876511111', priority: 1, notificationPreference: 'SMS' },
+          { id: 'c2', name: 'Dad (Rajesh Sharma)', relationship: 'Father', phone: '+919876522222', whatsappNumber: '+919876522222', priority: 1, notificationPreference: 'SMS' },
+          { id: 'c3', name: 'Campus Security / PCR', relationship: 'Emergency Response', phone: '112', whatsappNumber: '+919876599999', priority: 1, notificationPreference: 'PUSH' },
+          { id: 'c4', name: 'Ananya (Roommate / Sister)', relationship: 'Sister', phone: '+919876533333', whatsappNumber: '+919876533333', priority: 2, notificationPreference: 'PUSH' }
+        ]
+      },
+      'rajesh@family.org': {
+        user: { id: 'demo-rajesh', email: 'rajesh@family.org', phone: '+919876522222', role: 'GUARDIAN' },
+        profile: {
+          fullName: 'Rajesh Sharma',
+          whatsappNumber: '+919876522222',
+          homeAddress: 'Family Residence, New Delhi',
+          emergencyBloodGroup: 'O+',
+          emergencyPin: '4321',
+          medicalNotes: 'Guardian Account',
+          user: { id: 'demo-rajesh', email: 'rajesh@family.org', phone: '+919876522222', role: 'GUARDIAN' }
+        },
+        contacts: [
+          { id: 'c1', name: 'Priya Sharma (Daughter)', relationship: 'Daughter', phone: '+919876543210', whatsappNumber: '+919876543210', priority: 1, notificationPreference: 'SMS' }
+        ]
+      }
+    };
+
+    const SafePulseCache = {
+      getJson(key, fallback = null) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) { return fallback; }
+      },
+      setJson(key, val) {
+        try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
+      },
+      saveSession(user, profile, contacts, creds) {
+        if (!user) return;
+        this.setJson('safepulse_cache_user', user);
+        if (profile) this.setJson('safepulse_cache_profile_' + user.id, profile);
+        if (contacts) this.setJson('safepulse_cache_contacts_' + user.id, contacts);
+        if (creds && creds.identifier) {
+          const accounts = this.getJson('safepulse_cache_accounts', {});
+          accounts[creds.identifier.toLowerCase()] = {
+            identifier: creds.identifier,
+            password: creds.password,
+            user,
+            profile,
+            contacts
+          };
+          this.setJson('safepulse_cache_accounts', accounts);
+        }
+      },
+      findOfflineAccount(identifier, password) {
+        const key = String(identifier || '').trim().toLowerCase();
+        const accounts = this.getJson('safepulse_cache_accounts', {});
+        const saved = accounts[key];
+        if (saved && saved.password === password) return saved;
+        if (DEMO_CACHE_SEED[key] && password === 'password123') return DEMO_CACHE_SEED[key];
+        return null;
+      }
+    };
+
+    let isOfflineCacheMode = false;
+    let pendingBgSyncCreds = null;
+    let bgSyncTimer = null;
+
+    function startBackgroundDbSync(identifier, password) {
+      pendingBgSyncCreds = { identifier, password };
+      if (bgSyncTimer) clearInterval(bgSyncTimer);
+      bgSyncTimer = setInterval(async () => {
+        if (!pendingBgSyncCreds) { clearInterval(bgSyncTimer); return; }
+        try {
+          const res = await fetchWithTimeout('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(pendingBgSyncCreds)
+          }, 6000);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.accessToken) {
+              authToken = data.accessToken;
+              currentUser = data.user;
+              isOfflineCacheMode = false;
+              localStorage.setItem('safepulse_token', authToken);
+              SafePulseCache.saveSession(data.user, data.profile, data.contacts, pendingBgSyncCreds);
+              pendingBgSyncCreds = null;
+              clearInterval(bgSyncTimer);
+              loadDashboardData();
+              showToast('✅ Database Reconnected & Synced');
+            }
+          }
+        } catch (e) {}
+      }, 6000);
+    }
 
     // State
     let authToken = localStorage.getItem('safepulse_token') || '';
@@ -1918,7 +2036,7 @@
     }
 
     async function streamRadarPing(resetTrail = false) {
-      if (!authToken) return;
+      if (!authToken || authToken === 'cached_offline_session') return;
       const now = Date.now();
       if (!resetTrail && now - lastRadarPingAt < 800) return;
       lastRadarPingAt = now;
@@ -1946,7 +2064,7 @@
 
     // Stream Location to Backend PostgreSQL during active SOS
     async function streamLocationToBackend() {
-      if (!authToken || !currentSessionId) return;
+      if (!authToken || authToken === 'cached_offline_session' || !currentSessionId) return;
       try {
         const payload = {
           sessionId: currentSessionId,
@@ -2134,13 +2252,19 @@
     }
 
     async function executeLogin(identifier, password) {
-      showToast('Authenticating with PostgreSQL database...');
+      document.getElementById('auth-error-banner').style.display = 'none';
+      showToast('Connecting to SafePulse database...');
+      const slowTimer = setTimeout(() => {
+        showToast('⏳ Waking cloud database (checking cache fallback)...');
+      }, 2400);
+
       try {
-        const res = await fetch('/api/auth/login', {
+        const res = await fetchWithTimeout('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ identifier, password })
-        });
+        }, 7500);
+        clearTimeout(slowTimer);
         const data = await res.json();
 
         if (!res.ok || !data.accessToken) {
@@ -2150,13 +2274,30 @@
 
         authToken = data.accessToken;
         currentUser = data.user;
+        if (data.profile) currentProfile = data.profile;
+        isOfflineCacheMode = false;
         localStorage.setItem('safepulse_token', authToken);
+        SafePulseCache.saveSession(data.user, data.profile, data.contacts, { identifier, password });
 
         showToast('✅ Authorization Verified');
         enterApplication();
       } catch (err) {
-        console.error(err);
-        showAuthError('Unable to connect to SafePulse Server. Check network.');
+        clearTimeout(slowTimer);
+        console.warn('Login DB timeout/network fallback check:', err);
+        const cached = SafePulseCache.findOfflineAccount(identifier, password);
+        if (cached) {
+          authToken = 'cached_offline_session';
+          currentUser = cached.user;
+          currentProfile = cached.profile;
+          isOfflineCacheMode = true;
+          localStorage.setItem('safepulse_token', authToken);
+          SafePulseCache.saveSession(cached.user, cached.profile, cached.contacts, { identifier, password });
+          showToast('⚡ Logged in via Cache Memory (Syncing DB...)');
+          startBackgroundDbSync(identifier, password);
+          enterApplication();
+          return;
+        }
+        showAuthError('Database not responding (timeout). Tap 🌐 Server below to verify URL, or use 1-Tap Demo.');
       }
     }
 
@@ -2177,9 +2318,10 @@
         return;
       }
 
+      document.getElementById('auth-error-banner').style.display = 'none';
       showToast('Registering user & creating PostgreSQL profile...');
       try {
-        const res = await fetch('/api/auth/register', {
+        const res = await fetchWithTimeout('/api/auth/register', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -2194,7 +2336,7 @@
             medicalNotes,
             role: 'USER'
           })
-        });
+        }, 9000);
 
         const data = await res.json();
         if (!res.ok || !data.accessToken) {
@@ -2204,13 +2346,16 @@
 
         authToken = data.accessToken;
         currentUser = data.user;
+        if (data.profile) currentProfile = data.profile;
+        isOfflineCacheMode = false;
         localStorage.setItem('safepulse_token', authToken);
+        SafePulseCache.saveSession(data.user, data.profile, data.contacts || [], { identifier: email, password });
 
         showToast('🎉 Safety Profile Created & Armed');
         enterApplication();
       } catch (err) {
         console.error(err);
-        showAuthError('Connection error during registration.');
+        showAuthError('Database did not respond during registration. Check internet/Server URL and retry.');
       }
     }
 
@@ -2234,16 +2379,18 @@
       document.getElementById('auth-screen').style.display = 'none';
       document.getElementById('app-main-view').style.display = 'flex';
       await loadDashboardData();
-      // Restore active SOS session if one is ongoing
-      try {
-        const activeRes = await fetch('/api/emergency/active', { headers: { Authorization: 'Bearer ' + authToken } });
-        if (activeRes.ok) {
-          const activeData = await activeRes.json();
-          if (activeData && activeData.id) {
-            currentSessionId = activeData.id;
+      // Restore active SOS session if one is ongoing (skip if in offline cache mode)
+      if (authToken && authToken !== 'cached_offline_session') {
+        try {
+          const activeRes = await fetchWithTimeout('/api/emergency/active', { headers: { Authorization: 'Bearer ' + authToken } }, 5000);
+          if (activeRes.ok) {
+            const activeData = await activeRes.json();
+            if (activeData && activeData.id) {
+              currentSessionId = activeData.id;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
       refreshGuardianLinks();
       switchTab('home');
       setTimeout(() => {
@@ -2258,12 +2405,22 @@
       isSimulating = false;
       if (emergencyStreamTimer) clearInterval(emergencyStreamTimer);
       emergencyStreamTimer = null;
-      if (watchId !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchId);
+      if (bgSyncTimer) clearInterval(bgSyncTimer);
+      bgSyncTimer = null;
+      pendingBgSyncCreds = null;
+      isOfflineCacheMode = false;
+      if (watchId !== null) {
+        const capGeo = getCapacitorGeolocationPlugin();
+        if (capGeo && isCapacitorNative) {
+          capGeo.clearWatch({ id: watchId }).catch(() => {});
+        } else if (navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+        }
         watchId = null;
       }
 
       localStorage.removeItem('safepulse_token');
+      localStorage.removeItem('safepulse_cache_user');
       authToken = '';
       currentUser = null;
       currentProfile = null;
@@ -2277,19 +2434,46 @@
       showToast('Signed Out of SafePulse');
     }
 
-    // App Startup Validation
+    // App Startup Validation (with pre-warm ping + cached instant restore)
     async function startupCheck() {
+      // Pre-warm Render/backend right away while user sees screen
+      fetchWithTimeout('/health', {}, 6000).catch(() => {});
+
       if (authToken) {
+        const cachedUser = SafePulseCache.getJson('safepulse_cache_user');
+        const cachedProf = cachedUser ? SafePulseCache.getJson('safepulse_cache_profile_' + cachedUser.id) : null;
+        if (authToken === 'cached_offline_session' && cachedUser) {
+          currentUser = cachedUser;
+          currentProfile = cachedProf;
+          isOfflineCacheMode = true;
+          enterApplication();
+          return;
+        }
         try {
-          const res = await fetch('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } });
+          const res = await fetchWithTimeout('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
           if (res.ok) {
             const prof = await res.json();
             currentProfile = prof;
             if (prof?.user) currentUser = prof.user;
+            SafePulseCache.saveSession(currentUser, prof, null);
             enterApplication();
             return;
           }
-        } catch (e) {}
+          if (res.status === 401) {
+            localStorage.removeItem('safepulse_token');
+            authToken = '';
+          }
+        } catch (e) {
+          // If DB timed out on reload, restore from cache seamlessly!
+          if (cachedUser) {
+            currentUser = cachedUser;
+            currentProfile = cachedProf;
+            isOfflineCacheMode = true;
+            showToast('⚡ Restored Session from Cache Memory');
+            enterApplication();
+            return;
+          }
+        }
       }
       // If no valid session, display Authorization screen first!
       document.getElementById('app-main-view').style.display = 'none';
@@ -2320,29 +2504,58 @@
       if (tabId === 'profile') loadProfile();
     }
 
+    function applyProfileToDashboard(prof) {
+      if (!prof) return;
+      currentProfile = prof;
+      if (prof.user && !currentUser) currentUser = prof.user;
+      refreshGuardianLinks();
+      const firstName = prof.fullName ? prof.fullName.split(' ')[0] : 'Member';
+      document.getElementById('welcome-text').innerText = 'Stay Safe, ' + firstName;
+      if (prof.whatsappNumber) {
+        document.getElementById('diag-wa-text').innerText = 'Armed (' + prof.whatsappNumber + ')';
+      }
+    }
+
     async function loadDashboardData() {
+      // 1. Instant 0ms paint from Cache Memory
+      const uid = currentUser?.id;
+      if (currentProfile) applyProfileToDashboard(currentProfile);
+      else if (uid) {
+        const cachedProf = SafePulseCache.getJson('safepulse_cache_profile_' + uid);
+        if (cachedProf) applyProfileToDashboard(cachedProf);
+      }
+      if (uid) {
+        const cachedContacts = SafePulseCache.getJson('safepulse_cache_contacts_' + uid);
+        if (cachedContacts) {
+          document.getElementById('diag-circle-text').innerText = cachedContacts.length + ' Contacts Armed';
+        }
+      }
+
+      if (!authToken || authToken === 'cached_offline_session') {
+        document.getElementById('diag-server-text').innerText = 'Cache Memory Active';
+        return;
+      }
+
+      // 2. Refresh live from PostgreSQL in background
       try {
         const [profRes, contactsRes] = await Promise.all([
-          fetch('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }),
-          fetch('/api/contacts', { headers: { Authorization: 'Bearer ' + authToken } })
+          fetchWithTimeout('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }, 6000),
+          fetchWithTimeout('/api/contacts', { headers: { Authorization: 'Bearer ' + authToken } }, 6000)
         ]);
 
         if (profRes.ok) {
-          currentProfile = await profRes.json();
-          if (currentProfile.user && !currentUser) currentUser = currentProfile.user;
-          refreshGuardianLinks();
-          const firstName = currentProfile.fullName ? currentProfile.fullName.split(' ')[0] : 'Member';
-          document.getElementById('welcome-text').innerText = 'Stay Safe, ' + firstName;
-          if (currentProfile.whatsappNumber) {
-            document.getElementById('diag-wa-text').innerText = 'Armed (' + currentProfile.whatsappNumber + ')';
-          }
+          const prof = await profRes.json();
+          applyProfileToDashboard(prof);
+          SafePulseCache.saveSession(currentUser, prof, null);
         }
         if (contactsRes.ok) {
           const contacts = await contactsRes.json();
           document.getElementById('diag-circle-text').innerText = contacts.length + ' Contacts Armed';
+          if (currentUser?.id) SafePulseCache.setJson('safepulse_cache_contacts_' + currentUser.id, contacts);
         }
       } catch (e) {
-        console.error('Dashboard load error', e);
+        console.warn('Dashboard refresh using cached data:', e.message);
+        document.getElementById('diag-server-text').innerText = 'Cache Fallback Active';
       }
     }
 
@@ -2696,44 +2909,54 @@ ${trackingUrl}
     }
 
     // --- CONTACTS DATA ---
-    async function loadContacts() {
-      try {
-        const res = await fetch('/api/contacts', { headers: { Authorization: 'Bearer ' + authToken } });
-        const list = await res.json();
-        const container = document.getElementById('contacts-list');
-        container.innerHTML = list.map(c => `
-          <div class="card" style="margin-bottom:0;">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-              <div>
-                <div style="display:flex; align-items:center; gap:6px;">
-                  <b style="font-size:15px; color:#FFF;">${c.name}</b>
-                  ${c.priority === 1 ? '<span class="badge badge-red" style="font-size:8px;">PRIORITY 1</span>' : ''}
-                </div>
-                <div style="font-size:12px; color:var(--accent-success-light); font-weight:600; margin-top:2px;">${c.relationship}</div>
-                <div style="font-size:12px; color:var(--text-secondary); margin-top:3px; font-family:'JetBrains Mono', monospace;">
-                  ${c.phone}
-                </div>
+    function renderContactsList(list) {
+      const container = document.getElementById('contacts-list');
+      container.innerHTML = (list || []).map(c => `
+        <div class="card" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+            <div>
+              <div style="display:flex; align-items:center; gap:6px;">
+                <b style="font-size:15px; color:#FFF;">${c.name}</b>
+                ${c.priority === 1 ? '<span class="badge badge-red" style="font-size:8px;">PRIORITY 1</span>' : ''}
               </div>
-              <div style="display:flex; gap:6px;">
-                <a href="tel:${c.phone}" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(34, 197, 94, 0.4);">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                </a>
-                <a href="https://wa.me/${(c.whatsappNumber || c.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent('🚨 SafePulse Alert: ' + (currentProfile?.fullName || 'Priya') + ' has armed her guardian circle with you.')}" target="_blank" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(37, 211, 102, 0.4);">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                </a>
-                <button onclick="deleteContact('${c.id}')" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid rgba(239, 68, 68, 0.4); display:flex; align-items:center; justify-content:center; cursor:pointer;">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-                </button>
+              <div style="font-size:12px; color:var(--accent-success-light); font-weight:600; margin-top:2px;">${c.relationship}</div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px; font-family:'JetBrains Mono', monospace;">
+                ${c.phone}
               </div>
             </div>
-            <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border-subtle); display:flex; justify-content:space-between; font-size:11px;">
-              <span style="color:var(--text-muted);">Route: <b style="color:var(--text-primary);">${c.notificationPreference || 'SMS'} & WhatsApp</b></span>
-              <span style="color:var(--accent-success); font-weight:700;">● Verified Armed</span>
+            <div style="display:flex; gap:6px;">
+              <a href="tel:${c.phone}" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(34, 197, 94, 0.4);">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+              </a>
+              <a href="https://wa.me/${(c.whatsappNumber || c.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent('🚨 SafePulse Alert: ' + (currentProfile?.fullName || 'Priya') + ' has armed her guardian circle with you.')}" target="_blank" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(37, 211, 102, 0.4);">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+              </a>
+              <button onclick="deleteContact('${c.id}')" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid rgba(239, 68, 68, 0.4); display:flex; align-items:center; justify-content:center; cursor:pointer;">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </button>
             </div>
           </div>
-        `).join('');
+          <div style="margin-top:8px; padding-top:8px; border-top:1px solid var(--border-subtle); display:flex; justify-content:space-between; font-size:11px;">
+            <span style="color:var(--text-muted);">Route: <b style="color:var(--text-primary);">${c.notificationPreference || 'SMS'} & WhatsApp</b></span>
+            <span style="color:var(--accent-success); font-weight:700;">● Verified Armed</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function loadContacts() {
+      const uid = currentUser?.id;
+      const cached = uid ? SafePulseCache.getJson('safepulse_cache_contacts_' + uid) : null;
+      if (cached) renderContactsList(cached);
+      if (!authToken || authToken === 'cached_offline_session') return;
+      try {
+        const res = await fetchWithTimeout('/api/contacts', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
+        if (!res.ok) return;
+        const list = await res.json();
+        if (uid) SafePulseCache.setJson('safepulse_cache_contacts_' + uid, list);
+        renderContactsList(list);
       } catch (e) {
-        console.error(e);
+        console.warn('Contacts loaded from cache:', e.message);
       }
     }
 
@@ -2778,34 +3001,44 @@ ${trackingUrl}
     }
 
     // --- CHECKINS ---
-    async function loadCheckIns() {
-      try {
-        const res = await fetch('/api/checkins', { headers: { Authorization: 'Bearer ' + authToken } });
-        const list = await res.json();
-        const container = document.getElementById('checkins-list');
-        container.innerHTML = list.map(c => `
-          <div class="card" style="margin-bottom:0; border-color: ${c.status === 'COMPLETED' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(16, 185, 129, 0.3)'};">
-            <div style="display:flex; justify-content:space-between; align-items:flex-start;">
-              <div>
-                <b style="font-size:15px; color:#FFF;">${c.title}</b>
-                <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">
-                  Expected Arrival: ${new Date(c.expectedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </div>
+    function renderCheckIns(list) {
+      const container = document.getElementById('checkins-list');
+      container.innerHTML = (list || []).map(c => `
+        <div class="card" style="margin-bottom:0; border-color: ${c.status === 'COMPLETED' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(16, 185, 129, 0.3)'};">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+            <div>
+              <b style="font-size:15px; color:#FFF;">${c.title}</b>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">
+                Expected Arrival: ${new Date(c.expectedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
-              <span class="badge ${c.status === 'COMPLETED' ? 'badge-green' : 'badge-emerald'}">${c.status}</span>
             </div>
-            ${c.status !== 'COMPLETED' ? `
-              <div style="margin-top:10px;">
-                <button class="btn btn-safe" style="padding:9px; font-size:12px;" onclick="completeCheckin('${c.id}')">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                  Confirm Safe Arrival
-                </button>
-              </div>
-            ` : ''}
+            <span class="badge ${c.status === 'COMPLETED' ? 'badge-green' : 'badge-emerald'}">${c.status}</span>
           </div>
-        `).join('');
+          ${c.status !== 'COMPLETED' ? `
+            <div style="margin-top:10px;">
+              <button class="btn btn-safe" style="padding:9px; font-size:12px;" onclick="completeCheckin('${c.id}')">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                Confirm Safe Arrival
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function loadCheckIns() {
+      const uid = currentUser?.id;
+      const cached = uid ? SafePulseCache.getJson('safepulse_cache_checkins_' + uid) : null;
+      if (cached) renderCheckIns(cached);
+      if (!authToken || authToken === 'cached_offline_session') return;
+      try {
+        const res = await fetchWithTimeout('/api/checkins', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
+        if (!res.ok) return;
+        const list = await res.json();
+        if (uid) SafePulseCache.setJson('safepulse_cache_checkins_' + uid, list);
+        renderCheckIns(list);
       } catch (e) {
-        console.error(e);
+        console.warn('Checkins loaded from cache:', e.message);
       }
     }
     function openAddCheckInModal() { document.getElementById('add-checkin-modal').style.display = 'flex'; }
@@ -2835,44 +3068,68 @@ ${trackingUrl}
     }
 
     // --- INCIDENT HISTORY ---
-    async function loadHistory() {
-      try {
-        const res = await fetch('/api/emergency/history', { headers: { Authorization: 'Bearer ' + authToken } });
-        const list = await res.json();
-        const container = document.getElementById('history-list');
-        container.innerHTML = list.map(h => `
-          <div class="card" style="margin-bottom:0;">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <b style="font-size:14px; color:#FFF;">${(h.emergencyType || 'PANIC SOS').replace(/_/g, ' ')}</b>
-              <span class="badge ${h.status === 'RESOLVED' ? 'badge-green' : 'badge-red'}">${h.status}</span>
-            </div>
-            <div style="font-size:11px; color:var(--text-muted); margin-top:5px;">
-              Triggered: ${new Date(h.startedAt).toLocaleString()}
-            </div>
-            ${h.endedAt ? `<div style="font-size:11px; color:var(--accent-success); margin-top:2px;">Safe Resolution Confirmed: ${new Date(h.endedAt).toLocaleTimeString()}</div>` : ''}
+    function renderHistory(list) {
+      const container = document.getElementById('history-list');
+      container.innerHTML = (list || []).map(h => `
+        <div class="card" style="margin-bottom:0;">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <b style="font-size:14px; color:#FFF;">${(h.emergencyType || 'PANIC SOS').replace(/_/g, ' ')}</b>
+            <span class="badge ${h.status === 'RESOLVED' ? 'badge-green' : 'badge-red'}">${h.status}</span>
           </div>
-        `).join('');
+          <div style="font-size:11px; color:var(--text-muted); margin-top:5px;">
+            Triggered: ${new Date(h.startedAt).toLocaleString()}
+          </div>
+          ${h.endedAt ? `<div style="font-size:11px; color:var(--accent-success); margin-top:2px;">Safe Resolution Confirmed: ${new Date(h.endedAt).toLocaleTimeString()}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    async function loadHistory() {
+      const uid = currentUser?.id;
+      const cached = uid ? SafePulseCache.getJson('safepulse_cache_history_' + uid) : null;
+      if (cached) renderHistory(cached);
+      if (!authToken || authToken === 'cached_offline_session') return;
+      try {
+        const res = await fetchWithTimeout('/api/emergency/history', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
+        if (!res.ok) return;
+        const list = await res.json();
+        if (uid) SafePulseCache.setJson('safepulse_cache_history_' + uid, list);
+        renderHistory(list);
       } catch (e) {}
     }
 
-    // --- PROFILE PERSISTENCE (POSTGRESQL) ---
-    async function loadProfile() {
-      try {
-        const res = await fetch('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } });
-        currentProfile = await res.json();
-        document.getElementById('prof-fullname').value = currentProfile.fullName || 'Priya Sharma';
-        document.getElementById('prof-email').value = currentProfile.user?.email || 'priya@safepulse.org';
-        document.getElementById('prof-phone').value = currentProfile.user?.phone || '+919876543210';
-        document.getElementById('prof-whatsapp').value = currentProfile.whatsappNumber || '+919876543210';
-        document.getElementById('prof-address').value = currentProfile.homeAddress || 'Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007';
-        document.getElementById('prof-blood').value = currentProfile.emergencyBloodGroup || 'B+';
-        document.getElementById('prof-pin').value = currentProfile.emergencyPin || '4321';
-        document.getElementById('prof-notes').value = currentProfile.medicalNotes || 'Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy';
+    // --- PROFILE PERSISTENCE (POSTGRESQL + CACHE MEMORY) ---
+    function renderProfileForm(prof) {
+      if (!prof) return;
+      document.getElementById('prof-fullname').value = prof.fullName || 'Priya Sharma';
+      document.getElementById('prof-email').value = prof.user?.email || currentUser?.email || 'priya@safepulse.org';
+      document.getElementById('prof-phone').value = prof.user?.phone || currentUser?.phone || '+919876543210';
+      document.getElementById('prof-whatsapp').value = prof.whatsappNumber || '+919876543210';
+      document.getElementById('prof-address').value = prof.homeAddress || 'Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007';
+      document.getElementById('prof-blood').value = prof.emergencyBloodGroup || 'B+';
+      document.getElementById('prof-pin').value = prof.emergencyPin || '4321';
+      document.getElementById('prof-notes').value = prof.medicalNotes || 'Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy';
 
-        document.getElementById('profile-name-display').innerText = currentProfile.fullName || 'Priya Sharma';
-        document.getElementById('profile-email-display').innerText = currentProfile.user?.email || 'priya@safepulse.org';
+      document.getElementById('profile-name-display').innerText = prof.fullName || 'Priya Sharma';
+      document.getElementById('profile-email-display').innerText = prof.user?.email || currentUser?.email || 'priya@safepulse.org';
+    }
+
+    async function loadProfile() {
+      const uid = currentUser?.id;
+      if (currentProfile) renderProfileForm(currentProfile);
+      else if (uid) {
+        const cached = SafePulseCache.getJson('safepulse_cache_profile_' + uid);
+        if (cached) renderProfileForm(cached);
+      }
+      if (!authToken || authToken === 'cached_offline_session') return;
+      try {
+        const res = await fetchWithTimeout('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
+        if (!res.ok) return;
+        currentProfile = await res.json();
+        SafePulseCache.saveSession(currentUser, currentProfile, null);
+        renderProfileForm(currentProfile);
       } catch (e) {
-        console.error('Load profile error', e);
+        console.warn('Profile loaded from cache:', e.message);
       }
     }
 
@@ -2886,8 +3143,21 @@ ${trackingUrl}
       const emergencyPin = document.getElementById('prof-pin').value;
       const medicalNotes = document.getElementById('prof-notes').value;
 
+      const optimistic = {
+        ...(currentProfile || {}),
+        fullName, whatsappNumber, homeAddress, emergencyBloodGroup, emergencyPin, medicalNotes,
+        user: { ...(currentUser || {}), email, phone }
+      };
+      SafePulseCache.saveSession(currentUser, optimistic, null);
+      applyProfileToDashboard(optimistic);
+
+      if (!authToken || authToken === 'cached_offline_session') {
+        showToast('⚡ Saved to Local Cache Memory');
+        return;
+      }
+
       try {
-        const res = await fetch('/api/profile', {
+        const res = await fetchWithTimeout('/api/profile', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
           body: JSON.stringify({
@@ -2901,21 +3171,20 @@ ${trackingUrl}
             medicalNotes,
             safetyCheckFrequency: '15m'
           })
-        });
+        }, 7000);
 
         if (res.ok) {
           currentProfile = await res.json();
-          document.getElementById('profile-name-display').innerText = fullName;
-          document.getElementById('profile-email-display').innerText = email;
-          document.getElementById('welcome-text').innerText = 'Stay Safe, ' + fullName.split(' ')[0];
-          document.getElementById('diag-wa-text').innerText = 'Armed (' + whatsappNumber + ')';
+          SafePulseCache.saveSession(currentUser, currentProfile, null);
+          renderProfileForm(currentProfile);
+          applyProfileToDashboard(currentProfile);
           showToast('Profile & WhatsApp Telemetry Saved');
         } else {
-          alert('Failed to save profile');
+          showToast('Saved locally (Database rejected update)');
         }
       } catch (e) {
         console.error(e);
-        alert('Server connection error');
+        showToast('⚡ Saved to Cache (DB offline/waking up)');
       }
     }
 

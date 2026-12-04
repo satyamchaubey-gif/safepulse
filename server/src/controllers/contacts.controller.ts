@@ -1,8 +1,7 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
+import { authUserCache, contactsCache } from '../lib/cache';
 
 export const getContacts = async (req: AuthRequest, res: Response) => {
   try {
@@ -10,11 +9,19 @@ export const getContacts = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
+    const cached = contactsCache.get(req.user.id);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
+
     const contacts = await prisma.emergencyContact.findMany({
       where: { userId: req.user.id },
       orderBy: { priority: 'asc' },
     });
 
+    contactsCache.set(req.user.id, contacts);
+    res.setHeader('X-Cache', 'MISS');
     res.json(contacts);
   } catch (error) {
     console.error('Get contacts error:', error);
@@ -44,6 +51,8 @@ export const addContact = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    contactsCache.invalidate(userId);
+    authUserCache.clear();
     res.status(201).json(contact);
   } catch (error) {
     console.error('Add contact error:', error);
@@ -69,6 +78,8 @@ export const updateContact = async (req: Request, res: Response) => {
       },
     });
 
+    contactsCache.clear();
+    authUserCache.clear();
     res.json(contact);
   } catch (error) {
     console.error('Update contact error:', error);
@@ -80,6 +91,8 @@ export const deleteContact = async (req: Request, res: Response) => {
   try {
     const id = req.params.id as string;
     await prisma.emergencyContact.delete({ where: { id } });
+    contactsCache.clear();
+    authUserCache.clear();
     res.json({ message: 'Contact deleted successfully' });
   } catch (error) {
     console.error('Delete contact error:', error);

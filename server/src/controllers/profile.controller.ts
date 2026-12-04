@@ -1,11 +1,16 @@
 import { Request, Response } from 'express';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
+import { authUserCache, profileCache } from '../lib/cache';
 
 export const getProfile = async (req: Request, res: Response) => {
   try {
     const userId = (req as any).user.id;
+    const cached = profileCache.get(userId);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
+
     const profile = await prisma.profile.findUnique({
       where: { userId },
       include: {
@@ -25,6 +30,8 @@ export const getProfile = async (req: Request, res: Response) => {
       return res.status(404).json({ message: 'Profile not found' });
     }
 
+    profileCache.set(userId, profile);
+    res.setHeader('X-Cache', 'MISS');
     res.json(profile);
   } catch (error) {
     res.status(500).json({ message: 'Internal server error', error });
@@ -92,6 +99,8 @@ export const updateProfile = async (req: Request, res: Response) => {
       },
     });
 
+    profileCache.set(userId, updatedProfile);
+    authUserCache.clear();
     res.json(updatedProfile);
   } catch (error) {
     console.error('Update profile error:', error);

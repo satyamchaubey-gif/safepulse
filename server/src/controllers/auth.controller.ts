@@ -1,9 +1,8 @@
 import { Request, Response } from 'express';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
-import { PrismaClient } from '@prisma/client';
-
-const prisma = new PrismaClient();
+import prisma from '../lib/prisma';
+import { authUserCache, contactsCache, profileCache } from '../lib/cache';
 
 export const register = async (req: Request, res: Response) => {
   try {
@@ -24,9 +23,12 @@ export const register = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Missing required fields: email, phone, password, fullName' });
     }
 
+    const cleanEmail = String(email).trim().toLowerCase();
+    const cleanPhone = String(phone).trim();
+
     const existingUser = await prisma.user.findFirst({
       where: {
-        OR: [{ email }, { phone }],
+        OR: [{ email: { equals: cleanEmail, mode: 'insensitive' } }, { phone: cleanPhone }],
       },
     });
 
@@ -38,15 +40,15 @@ export const register = async (req: Request, res: Response) => {
 
     const user = await prisma.user.create({
       data: {
-        email,
-        phone,
+        email: cleanEmail,
+        phone: cleanPhone,
         passwordHash,
         role: role || 'USER',
         isVerified: true,
         profile: {
           create: {
             fullName,
-            whatsappNumber: whatsappNumber || phone,
+            whatsappNumber: whatsappNumber || cleanPhone,
             homeAddress: homeAddress || 'Campus Residence',
             emergencyBloodGroup: emergencyBloodGroup || 'B+',
             emergencyPin: emergencyPin || '4321',
@@ -55,7 +57,20 @@ export const register = async (req: Request, res: Response) => {
           },
         },
       },
+      include: {
+        profile: true,
+        contacts: true,
+      },
     });
+
+    const profilePayload = {
+      ...user.profile,
+      user: { id: user.id, email: user.email, phone: user.phone, role: user.role, isVerified: user.isVerified },
+    };
+    profileCache.set(user.id, profilePayload);
+    contactsCache.set(user.id, user.contacts || []);
+    authUserCache.set(cleanEmail, user);
+    authUserCache.set(cleanPhone, user);
 
     const accessToken = jwt.sign(
       { id: user.id, email: user.email },
@@ -75,8 +90,11 @@ export const register = async (req: Request, res: Response) => {
       user: {
         id: user.id,
         email: user.email,
+        phone: user.phone,
         role: user.role,
       },
+      profile: profilePayload,
+      contacts: user.contacts || [],
     });
   } catch (error) {
     console.error('Registration error:', error);
@@ -92,11 +110,29 @@ export const login = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Identifier and password are required' });
     }
 
-    const user = await prisma.user.findFirst({
-      where: {
-        OR: [{ email: identifier }, { phone: identifier }],
-      },
-    });
+    const cleanId = String(identifier).trim();
+    const cacheKey = cleanId.toLowerCase();
+
+    let user = authUserCache.get(cacheKey);
+    if (!user) {
+      user = await prisma.user.findFirst({
+        where: {
+          OR: [
+            { email: { equals: cleanId, mode: 'insensitive' } },
+            { phone: cleanId },
+          ],
+        },
+        include: {
+          profile: true,
+          contacts: { orderBy: { priority: 'asc' } },
+        },
+      });
+      if (user) {
+        authUserCache.set(cacheKey, user);
+        authUserCache.set(user.email.toLowerCase(), user);
+        if (user.phone) authUserCache.set(user.phone, user);
+      }
+    }
 
     if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
@@ -106,6 +142,15 @@ export const login = async (req: Request, res: Response) => {
     if (!isPasswordValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
+
+    const profilePayload = user.profile
+      ? {
+          ...user.profile,
+          user: { id: user.id, email: user.email, phone: user.phone, role: user.role, isVerified: user.isVerified },
+        }
+      : null;
+    if (profilePayload) profileCache.set(user.id, profilePayload);
+    if (user.contacts) contactsCache.set(user.id, user.contacts);
 
     const accessToken = jwt.sign(
       { id: user.id, email: user.email },
@@ -125,8 +170,11 @@ export const login = async (req: Request, res: Response) => {
       user: {
         id: user.id,
         email: user.email,
+        phone: user.phone,
         role: user.role,
       },
+      profile: profilePayload,
+      contacts: user.contacts || [],
     });
   } catch (error) {
     console.error('Login error:', error);
