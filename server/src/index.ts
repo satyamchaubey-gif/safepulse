@@ -65,6 +65,13 @@ app.get('/track/:sessionId', (req, res) => {
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url('/fonts/PlusJakartaSans-Variable.woff2') format('woff2');
+    }
     :root {
       color-scheme: dark;
       --bg-base: #050806;
@@ -77,7 +84,7 @@ app.get('/track/:sessionId', (req, res) => {
       --text-primary: #F0FDF4;
       --text-secondary: #9CA3AF;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; -webkit-font-smoothing: antialiased; }
     body { background: var(--bg-base); color: var(--text-primary); min-height: 100vh; display: flex; flex-direction: column; }
 
     .emergency-banner {

@@ -13,11 +13,19 @@
   <meta name="theme-color" content="#060A07">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
+    @font-face {
+      font-family: 'Plus Jakarta Sans';
+      font-style: normal;
+      font-weight: 200 800;
+      font-display: swap;
+      src: url('/fonts/PlusJakartaSans-Variable.woff2') format('woff2');
+    }
+
     :root {
       color-scheme: dark;
       --bg-base: #060A07;
@@ -47,6 +55,12 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    html, body, button, input, select, textarea {
       font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     }
 
@@ -492,6 +506,13 @@
       border-color: var(--accent-primary);
       background: rgba(5, 9, 6, 0.98);
     }
+    .input-box:disabled {
+      opacity: 1;
+      color: var(--text-primary);
+      background: rgba(5, 9, 6, 0.42);
+      border-color: rgba(255, 255, 255, 0.08);
+      cursor: default;
+    }
 
     /* Modals & Overlays */
     .modal-overlay {
@@ -768,7 +789,7 @@
       <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">
         <b style="color:#FFF;">Scan on Mobile Phone</b><br>
         Open camera to test live on iOS Safari or Android Chrome<br>
-        <span id="desktop-qr-url" style="color:var(--accent-success-light); font-family: 'JetBrains Mono', monospace; font-size: 10px;">http://192.168.1.35:3001</span>
+        <span id="desktop-qr-url" style="color:var(--accent-success-light); font-variant-numeric: tabular-nums; font-size: 10px;">http://192.168.1.35:3001</span>
       </div>
     </div>
   </div>
@@ -778,7 +799,7 @@
     
     <!-- Phone Top Status Bar -->
     <div class="status-bar">
-      <span id="clock-time" style="font-family:'JetBrains Mono', monospace; font-weight:700;">07:45</span>
+      <span id="clock-time" style="font-variant-numeric: tabular-nums; font-weight:700;">07:45</span>
       <div class="notch"></div>
       <div style="display:flex; align-items:center; gap:6px;">
         <span style="font-size: 10px; font-weight:800; color:var(--accent-success);">5G</span>
@@ -1031,13 +1052,13 @@
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 8px; padding: 0 2px; font-size: 11px;">
               <span id="app-trail-meta" style="color: var(--accent-success-light); font-weight: 700;">● 1 pt traced • Tap map to move</span>
-              <span id="app-sync-status" style="color: var(--text-muted); font-family: 'JetBrains Mono', monospace;">Ready</span>
+              <span id="app-sync-status" style="color: var(--text-muted); font-variant-numeric: tabular-nums;">Ready</span>
             </div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 8px; padding: 0 2px; gap: 8px; flex-wrap: wrap;">
               <div>
                 <div style="font-size: 11px; color: var(--text-muted);">Current Location:</div>
-                <div style="font-size: 12px; font-weight: 700; color: #FFF; font-family: 'JetBrains Mono', monospace;" id="app-map-coords-text">
+                <div style="font-size: 12px; font-weight: 700; color: #FFF; font-variant-numeric: tabular-nums;" id="app-map-coords-text">
                   28.54500, 77.19260
                 </div>
               </div>
@@ -1269,14 +1290,19 @@
           </div>
         </div>
 
-        <!-- TAB 5: PROFILE & DATABASE DETAILS (Required details) -->
+        <!-- TAB 5: PROFILE & SAFETY DETAILS -->
         <div id="tab-profile" class="tab-pane" style="display: none;">
-          <div style="margin-bottom: 16px;">
-            <span class="badge badge-green">VERIFIED SAFETY IDENTITY</span>
-            <h2 style="font-size: 22px; font-weight: 800; margin-top: 4px;">Safety Profile</h2>
-            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-              Stored in PostgreSQL. Shared with guardians & responders in panic emergencies.
-            </p>
+          <div style="display:flex; justify-content:space-between; align-items:flex-end; margin-bottom: 16px;">
+            <div>
+              <h2 style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px;">Safety Profile</h2>
+              <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
+                Shared with guardians & responders during emergencies.
+              </p>
+            </div>
+            <button type="button" id="btn-edit-profile" onclick="toggleProfileEditMode(true)" style="height: 34px; padding: 0 12px; border-radius: 10px; background: rgba(34,197,94,0.14); border: 1px solid rgba(34,197,94,0.35); color: var(--accent-success-light); font-size: 12px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+              Edit Profile
+            </button>
           </div>
 
           <div class="card">
@@ -1292,32 +1318,31 @@
               <div style="flex:1;">
                 <div style="display:flex; align-items:center; gap: 6px;">
                   <h3 style="font-size: 17px; font-weight: 800; color: #FFF;" id="profile-name-display">Priya Sharma</h3>
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#10B981"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="#22C55E"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
                 </div>
-                <div style="font-size: 12px; color: var(--text-secondary);" id="profile-email-display">priya@safepulse.org</div>
-                <div style="display:flex; align-items:center; gap: 8px; margin-top: 6px; flex-wrap: wrap;">
-                  <span class="badge badge-green">PostgreSQL Synced</span>
-                  <button type="button" onclick="openAvatarPicker('profile')" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:10px; font-weight:800; padding:3px 9px; border-radius:9999px; cursor:pointer;">
+                <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;" id="profile-email-display">priya@safepulse.org</div>
+                <div style="margin-top: 7px;">
+                  <button type="button" onclick="openAvatarPicker('profile')" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:4px 10px; border-radius:9999px; cursor:pointer;">
                     📷 Edit Photo
                   </button>
                 </div>
               </div>
             </div>
 
-            <!-- Form: User required fields -->
+            <!-- Form: User required fields (Locked by default until Edit Profile is clicked) -->
             <div class="input-group">
               <label class="input-label">Full Legal Name</label>
-              <input type="text" id="prof-fullname" class="input-box" value="Priya Sharma">
+              <input type="text" id="prof-fullname" class="input-box profile-editable" value="Priya Sharma" disabled>
             </div>
 
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
               <div class="input-group">
                 <label class="input-label">Gmail / Google Account</label>
-                <input type="email" id="prof-email" class="input-box" value="priya@safepulse.org">
+                <input type="email" id="prof-email" class="input-box profile-editable" value="priya@safepulse.org" disabled>
               </div>
               <div class="input-group">
                 <label class="input-label">Primary Mobile Phone</label>
-                <input type="tel" id="prof-phone" class="input-box" value="+919876543210">
+                <input type="tel" id="prof-phone" class="input-box profile-editable" value="+919876543210" disabled>
               </div>
             </div>
 
@@ -1326,18 +1351,18 @@
                 <span>WhatsApp Emergency Number</span>
                 <span style="color:var(--accent-whatsapp); font-size:10px;">Direct Broadcast</span>
               </label>
-              <input type="tel" id="prof-whatsapp" class="input-box" value="+919876543210" style="border-color: rgba(37, 211, 102, 0.4);">
+              <input type="tel" id="prof-whatsapp" class="input-box profile-editable" value="+919876543210" disabled>
             </div>
 
             <div class="input-group">
               <label class="input-label">Home / Campus Residence Address</label>
-              <input type="text" id="prof-address" class="input-box" value="Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007">
+              <input type="text" id="prof-address" class="input-box profile-editable" value="Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007" disabled>
             </div>
 
             <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
               <div class="input-group">
                 <label class="input-label">Emergency Blood Group</label>
-                <select id="prof-blood" class="input-box">
+                <select id="prof-blood" class="input-box profile-editable" disabled>
                   <option value="B+" selected>B+ (Positive)</option>
                   <option value="O+">O+ (Positive)</option>
                   <option value="A+">A+ (Positive)</option>
@@ -1353,24 +1378,25 @@
                   <span>Disarm Emergency PIN</span>
                   <span style="color:var(--accent-danger); font-size:10px;">Security</span>
                 </label>
-                <input type="password" maxlength="4" id="prof-pin" class="input-box" value="4321" placeholder="4 digits">
+                <input type="password" maxlength="4" id="prof-pin" class="input-box profile-editable" value="4321" placeholder="4 digits" disabled>
               </div>
             </div>
 
             <div class="input-group">
               <label class="input-label">Emergency Medical & Allergy Notes</label>
-              <input type="text" id="prof-notes" class="input-box" value="Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy">
+              <input type="text" id="prof-notes" class="input-box profile-editable" value="Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy" disabled>
             </div>
 
-            <button class="btn btn-primary" onclick="saveProfile()" style="margin-top: 6px;">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
-              Save Emergency Profile to Database
-            </button>
+            <div id="profile-save-actions" style="display: none; gap: 8px; margin-top: 8px;">
+              <button type="button" class="btn btn-secondary" onclick="cancelProfileEdit()" style="width: 36%;">
+                Cancel
+              </button>
+              <button type="button" class="btn btn-primary" onclick="saveProfile()" style="width: 64%;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                Save Changes
+              </button>
+            </div>
           </div>
-
-          <button class="btn btn-secondary" onclick="configureServerUrl()" style="border-color: rgba(34, 197, 94, 0.32); color: var(--accent-success-light); margin-top: 10px; font-size: 12px;">
-            🌐 Backend Server URL (<span id="profile-server-label">Auto</span>)
-          </button>
 
           <button class="btn btn-secondary" onclick="signOut()" style="border-color: rgba(239, 68, 68, 0.4); color: var(--accent-danger); margin-top: 10px;">
             Sign Out of SafePulse
@@ -1426,7 +1452,7 @@
         </div>
         <div style="font-size: 13px; margin-bottom: 5px;">
           <span style="color:var(--text-secondary);">Coordinates: </span>
-          <b id="active-coords" style="color:#FFF; font-family:'JetBrains Mono', monospace;">28.5450, 77.1926</b>
+          <b id="active-coords" style="color:#FFF; font-variant-numeric: tabular-nums;">28.5450, 77.1926</b>
         </div>
         <div style="font-size: 13px; margin-bottom: 5px;">
           <span style="color:var(--text-secondary);">Precision Radius: </span>
@@ -1492,7 +1518,7 @@
         <p style="font-size: 13px; color: var(--text-secondary);">Dispatching emergency broadcast in:</p>
 
         <div style="width: 130px; height: 130px; border-radius: 50%; border: 4px solid #EF4444; display:flex; flex-direction:column; align-items:center; justify-content:center; margin: 16px auto; background: rgba(239, 68, 68, 0.1); box-shadow: 0 0 25px var(--accent-danger-glow);">
-          <span style="font-size: 54px; font-weight: 900; color: #FFF; font-family: 'JetBrains Mono', monospace;" id="countdown-num">3</span>
+          <span style="font-size: 54px; font-weight: 900; color: #FFF; font-variant-numeric: tabular-nums;" id="countdown-num">3</span>
           <span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #EF4444;">SECONDS</span>
         </div>
 
@@ -3036,7 +3062,7 @@ ${trackingUrl}
                 ${c.priority === 1 ? '<span class="badge badge-red" style="font-size:8px;">PRIORITY 1</span>' : ''}
               </div>
               <div style="font-size:12px; color:var(--accent-success-light); font-weight:600; margin-top:2px;">${c.relationship}</div>
-              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px; font-family:'JetBrains Mono', monospace;">
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px; font-variant-numeric: tabular-nums;">
                 ${c.phone}
               </div>
             </div>
@@ -3231,7 +3257,31 @@ ${trackingUrl}
       applyAvatarUi(prof.profilePhoto || '', prof.fullName || 'Priya Sharma');
     }
 
+    let isProfileEditMode = false;
+
+    function toggleProfileEditMode(enable) {
+      isProfileEditMode = !!enable;
+      document.querySelectorAll('.profile-editable').forEach(el => {
+        el.disabled = !isProfileEditMode;
+      });
+      const editBtn = document.getElementById('btn-edit-profile');
+      const saveActions = document.getElementById('profile-save-actions');
+      if (editBtn) editBtn.style.display = isProfileEditMode ? 'none' : 'inline-flex';
+      if (saveActions) saveActions.style.display = isProfileEditMode ? 'flex' : 'none';
+      if (isProfileEditMode) {
+        const nameInput = document.getElementById('prof-fullname');
+        if (nameInput) nameInput.focus();
+        showToast('Editing Enabled — Make changes & tap Save');
+      }
+    }
+
+    function cancelProfileEdit() {
+      if (currentProfile) renderProfileForm(currentProfile);
+      toggleProfileEditMode(false);
+    }
+
     async function loadProfile() {
+      toggleProfileEditMode(false);
       const uid = currentUser?.id;
       if (currentProfile) renderProfileForm(currentProfile);
       else if (uid) {
@@ -3270,6 +3320,7 @@ ${trackingUrl}
       applyProfileToDashboard(optimistic);
 
       if (!authToken || authToken === 'cached_offline_session') {
+        toggleProfileEditMode(false);
         showToast('⚡ Saved to Local Cache Memory');
         return;
       }
@@ -3296,12 +3347,15 @@ ${trackingUrl}
           SafePulseCache.saveSession(currentUser, currentProfile, null);
           renderProfileForm(currentProfile);
           applyProfileToDashboard(currentProfile);
-          showToast('Profile & WhatsApp Telemetry Saved');
+          toggleProfileEditMode(false);
+          showToast('Profile Saved');
         } else {
+          toggleProfileEditMode(false);
           showToast('Saved locally (Database rejected update)');
         }
       } catch (e) {
         console.error(e);
+        toggleProfileEditMode(false);
         showToast('⚡ Saved to Cache (DB offline/waking up)');
       }
     }
