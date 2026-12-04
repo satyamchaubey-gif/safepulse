@@ -217,6 +217,7 @@ app.get('/track/:sessionId', (req, res) => {
       filter: invert(95%) hue-rotate(180deg) brightness(92%) contrast(92%);
     }
 
+    .leaflet-control-attribution { display: none !important; }
     @keyframes ripple {
       0% { transform: scale(0.6); opacity: 1; }
       100% { transform: scale(2.4); opacity: 0; }
@@ -352,10 +353,9 @@ app.get('/track/:sessionId', (req, res) => {
     }
 
     function initMap(lat, lng, initialPath, isSos) {
-      map = L.map('map').setView([lat, lng], 17);
+      map = L.map('map', { attributionControl: false }).setView([lat, lng], 17);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap | SafePulse Live Guardian Tracker'
+        maxZoom: 19
       }).addTo(map);
 
       isEmergencyVisual = isSos;

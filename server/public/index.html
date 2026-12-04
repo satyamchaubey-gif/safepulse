@@ -470,10 +470,13 @@
       stroke-width: 2.2;
     }
 
-    /* Dark Tactical Map Tiles */
+    /* Dark Tactical Map Tiles + Hide Leaflet Attribution Watermark */
     #app-live-map .leaflet-tile-pane,
     #active-emergency-map .leaflet-tile-pane {
       filter: invert(95%) hue-rotate(180deg) brightness(92%) contrast(92%);
+    }
+    .leaflet-control-attribution {
+      display: none !important;
     }
 
     /* Forms & Inputs */
@@ -985,12 +988,6 @@
           <!-- Top Header with Protected Identity & Quick Switch Account -->
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
             <div>
-              <div style="display:flex; align-items:center; gap:6px; margin-bottom: 2px;">
-                <span class="badge badge-green">
-                  <span style="width:6px; height:6px; border-radius:50%; background:#10B981; display:inline-block;"></span>
-                  PROTECTION ARMED
-                </span>
-              </div>
               <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.5px;" id="welcome-text">
                 Stay Safe, Priya
               </h1>
@@ -1040,7 +1037,6 @@
                 <div style="width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 10px #22C55E;"></div>
                 <b style="font-size: 13px; color: #FFF;">Live GPS Radar Telemetry</b>
               </div>
-              <span class="badge badge-green" id="app-map-accuracy-badge">GPS LOCKED (±4m)</span>
             </div>
 
             <div id="gps-context-notice" style="display:none; font-size:11px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#FCD34D; border-radius:10px; padding:7px 10px; margin-bottom:8px; line-height:1.35;">
@@ -1050,12 +1046,7 @@
             <!-- Leaflet Interactive Map -->
             <div id="app-live-map" style="width: 100%; height: 200px; border-radius: 14px; overflow: hidden; background: #050806; border: 1px solid rgba(34, 197, 94, 0.25); position: relative; z-index: 10;"></div>
 
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 8px; padding: 0 2px; font-size: 11px;">
-              <span id="app-trail-meta" style="color: var(--accent-success-light); font-weight: 700;">● 1 pt traced • Tap map to move</span>
-              <span id="app-sync-status" style="color: var(--text-muted); font-variant-numeric: tabular-nums;">Ready</span>
-            </div>
-
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 8px; padding: 0 2px; gap: 8px; flex-wrap: wrap;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 10px; padding: 0 2px; gap: 8px; flex-wrap: wrap;">
               <div>
                 <div style="font-size: 11px; color: var(--text-muted);">Current Location:</div>
                 <div style="font-size: 12px; font-weight: 700; color: #FFF; font-variant-numeric: tabular-nums;" id="app-map-coords-text">
@@ -1077,66 +1068,6 @@
                 📡 Open Live Guardian Tracking Map
               </a>
             </div>
-          </div>
-
-          <!-- System Diagnostics & Safety Health Check ("Check It Again and Again") -->
-          <div class="diag-hub-card">
-            <div class="diag-header">
-              <div class="diag-title">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-                Safety Readiness Diagnostics
-              </div>
-              <span class="badge badge-green" id="diag-score-badge">100% ARMED</span>
-            </div>
-
-            <div class="diag-item">
-              <div class="diag-item-left">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
-                <span>GPS Precision Telemetry</span>
-              </div>
-              <span class="diag-status diag-ok" id="diag-gps-status">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                <span id="diag-gps-text">High Accuracy (±5m)</span>
-              </span>
-            </div>
-
-            <div class="diag-item">
-              <div class="diag-item-left">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                <span>WhatsApp Emergency Blast</span>
-              </div>
-              <span class="diag-status diag-ok" id="diag-wa-status">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                <span id="diag-wa-text">Armed (+919876543210)</span>
-              </span>
-            </div>
-
-            <div class="diag-item">
-              <div class="diag-item-left">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                <span>Emergency Circle</span>
-              </div>
-              <span class="diag-status diag-ok" id="diag-circle-status">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                <span id="diag-circle-text">4 Contacts Armed</span>
-              </span>
-            </div>
-
-            <div class="diag-item">
-              <div class="diag-item-left">
-                <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
-                <span>Guardian Cloud Sync</span>
-              </div>
-              <span class="diag-status diag-ok" id="diag-server-status">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                <span id="diag-server-text">Online (18ms)</span>
-              </span>
-            </div>
-
-            <button class="btn btn-secondary" onclick="runDiagnosticsCheck()" style="margin-top: 8px; font-size: 12px; padding: 10px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" id="diag-refresh-icon"><path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/></svg>
-              Re-run Safety Diagnostics Test
-            </button>
           </div>
 
           <!-- Quick 1-Tap Emergency Sharing ("Make the things done what we want to share") -->
@@ -1220,33 +1151,16 @@
 
         <!-- TAB 2: EMERGENCY CIRCLE -->
         <div id="tab-contacts" class="tab-pane" style="display: none;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 16px;">
-            <div>
-              <span class="badge badge-green">TRUSTED GUARDIANS</span>
-              <h2 style="font-size: 22px; font-weight: 800; margin-top: 4px;">Emergency Circle</h2>
-              <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-                Immediate recipients of emergency coordinates & WhatsApp links.
-              </p>
+          <div style="margin-bottom: 16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap: 12px;">
+              <h2 style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px; margin: 0;">Emergency Circle</h2>
+              <button class="btn btn-primary" onclick="openAddContactModal()" style="width: auto; flex-shrink: 0; white-space: nowrap; padding: 9px 14px; font-size: 12px; border-radius: 12px;">
+                + Add Guardian
+              </button>
             </div>
-            <button class="btn btn-primary" onclick="openAddContactModal()" style="width: auto; padding: 8px 12px; font-size: 12px;">
-              + Add Guardian
-            </button>
-          </div>
-
-          <!-- Simulation Test Button -->
-          <div class="card" onclick="triggerTestAlert()" style="cursor:pointer; border-color: rgba(34, 197, 94, 0.35);">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <div style="display:flex; align-items:center; gap: 10px;">
-                <div style="width:36px; height:36px; border-radius:10px; background:rgba(34, 197, 94, 0.16); display:flex; align-items:center; justify-content:center;">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                </div>
-                <div>
-                  <div style="font-size: 13px; font-weight: 800; color:#FFF;">Test Notification Dispatch</div>
-                  <div style="font-size: 11px; color: var(--text-secondary);">Simulates SMS & WhatsApp broadcast to all contacts</div>
-                </div>
-              </div>
-              <span class="badge badge-green">TEST</span>
-            </div>
+            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;">
+              Immediate recipients of emergency coordinates & WhatsApp links.
+            </p>
           </div>
 
           <!-- Contact List -->
@@ -1257,17 +1171,16 @@
 
         <!-- TAB 3: CHECK-IN SAFE COMMUTE -->
         <div id="tab-checkin" class="tab-pane" style="display: none;">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom: 16px;">
-            <div>
-              <span class="badge badge-green">PROACTIVE TRAVEL SAFETY</span>
-              <h2 style="font-size: 22px; font-weight: 800; margin-top: 4px;">Safe Arrival Watch</h2>
-              <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-                Traveling alone? Set a timer. Failure to check in alerts your circle.
-              </p>
+          <div style="margin-bottom: 16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap: 12px;">
+              <h2 style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px; margin: 0;">Safe Arrival Watch</h2>
+              <button class="btn btn-safe" onclick="openAddCheckInModal()" style="width: auto; flex-shrink: 0; white-space: nowrap; padding: 9px 14px; font-size: 12px; border-radius: 12px;">
+                + New Commute
+              </button>
             </div>
-            <button class="btn btn-safe" onclick="openAddCheckInModal()" style="width: auto; padding: 8px 12px; font-size: 12px;">
-              + New Commute
-            </button>
+            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 6px; line-height: 1.4;">
+              Traveling alone? Set a timer. Failure to check in alerts your circle.
+            </p>
           </div>
 
           <div id="checkins-list" style="display:flex; flex-direction:column; gap: 10px; margin-bottom: 20px;">
@@ -1278,10 +1191,9 @@
         <!-- TAB 4: AUDIT HISTORY -->
         <div id="tab-history" class="tab-pane" style="display: none;">
           <div style="margin-bottom: 16px;">
-            <span class="badge badge-emerald">EVENT TELEMETRY LOG</span>
-            <h2 style="font-size: 22px; font-weight: 800; margin-top: 4px;">Incident History</h2>
-            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">
-              Permanent PostgreSQL ledger of past SOS activations and safe resolutions.
+            <h2 style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px;">Incident History</h2>
+            <p style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">
+              History of past SOS activations and safe resolutions.
             </p>
           </div>
 
@@ -2017,10 +1929,9 @@
       const el = document.getElementById('app-live-map');
       if (!el) return;
 
-      appLiveMap = L.map('app-live-map', { zoomControl: false }).setView([currentLat, currentLng], 17);
+      appLiveMap = L.map('app-live-map', { zoomControl: false, attributionControl: false }).setView([currentLat, currentLng], 17);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
+        maxZoom: 19
       }).addTo(appLiveMap);
 
       const radarIcon = L.divIcon({
@@ -2073,10 +1984,9 @@
       const el = document.getElementById('active-emergency-map');
       if (!el) return;
 
-      activeEmergencyMap = L.map('active-emergency-map', { zoomControl: false }).setView([currentLat, currentLng], 17);
+      activeEmergencyMap = L.map('active-emergency-map', { zoomControl: false, attributionControl: false }).setView([currentLat, currentLng], 17);
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19,
-        attribution: '© OpenStreetMap'
+        maxZoom: 19
       }).addTo(activeEmergencyMap);
 
       const emerIcon = L.divIcon({
@@ -2652,8 +2562,9 @@
       refreshGuardianLinks();
       const firstName = prof.fullName ? prof.fullName.split(' ')[0] : 'Member';
       document.getElementById('welcome-text').innerText = 'Stay Safe, ' + firstName;
-      if (prof.whatsappNumber) {
-        document.getElementById('diag-wa-text').innerText = 'Armed (' + prof.whatsappNumber + ')';
+      const diagWa = document.getElementById('diag-wa-text');
+      if (diagWa && prof.whatsappNumber) {
+        diagWa.innerText = 'Armed (' + prof.whatsappNumber + ')';
       }
       applyAvatarUi(prof.profilePhoto || '', prof.fullName || 'Member');
     }
@@ -2668,13 +2579,15 @@
       }
       if (uid) {
         const cachedContacts = SafePulseCache.getJson('safepulse_cache_contacts_' + uid);
-        if (cachedContacts) {
-          document.getElementById('diag-circle-text').innerText = cachedContacts.length + ' Contacts Armed';
+        const diagCircle = document.getElementById('diag-circle-text');
+        if (cachedContacts && diagCircle) {
+          diagCircle.innerText = cachedContacts.length + ' Contacts Armed';
         }
       }
 
       if (!authToken || authToken === 'cached_offline_session') {
-        document.getElementById('diag-server-text').innerText = 'Cache Memory Active';
+        const diagSrv = document.getElementById('diag-server-text');
+        if (diagSrv) diagSrv.innerText = 'Cache Memory Active';
         return;
       }
 
@@ -2692,12 +2605,14 @@
         }
         if (contactsRes.ok) {
           const contacts = await contactsRes.json();
-          document.getElementById('diag-circle-text').innerText = contacts.length + ' Contacts Armed';
+          const diagCircle = document.getElementById('diag-circle-text');
+          if (diagCircle) diagCircle.innerText = contacts.length + ' Contacts Armed';
           if (currentUser?.id) SafePulseCache.setJson('safepulse_cache_contacts_' + currentUser.id, contacts);
         }
       } catch (e) {
         console.warn('Dashboard refresh using cached data:', e.message);
-        document.getElementById('diag-server-text').innerText = 'Cache Fallback Active';
+        const diagSrv = document.getElementById('diag-server-text');
+        if (diagSrv) diagSrv.innerText = 'Cache Fallback Active';
       }
     }
 
