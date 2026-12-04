@@ -873,7 +873,10 @@
         </div>
       </div>
 
-      <div style="text-align: center; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+      <div style="text-align: center; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+        <button onclick="configureServerUrl()" style="background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.28); color: var(--accent-success-light); font-size: 11px; font-weight: 700; padding: 7px 12px; border-radius: 9999px; cursor: pointer; margin-bottom: 10px;">
+          🌐 Server: <span id="auth-server-label">Auto (Same Host)</span> • Change
+        </button>
         <p style="font-size: 11px; color: var(--text-muted);">
           Protected by End-to-End Encryption & PostgreSQL Audit Trail
         </p>
@@ -1287,6 +1290,10 @@
             </button>
           </div>
 
+          <button class="btn btn-secondary" onclick="configureServerUrl()" style="border-color: rgba(34, 197, 94, 0.32); color: var(--accent-success-light); margin-top: 10px; font-size: 12px;">
+            🌐 Backend Server URL (<span id="profile-server-label">Auto</span>)
+          </button>
+
           <button class="btn btn-secondary" onclick="signOut()" style="border-color: rgba(239, 68, 68, 0.4); color: var(--accent-danger); margin-top: 10px;">
             Sign Out of SafePulse
           </button>
@@ -1517,6 +1524,61 @@
   </div>
 
   <script>
+    // Capacitor Native APK Bridge + Dynamic Server URL Routing
+    const DEFAULT_CLOUD_SERVER = 'https://safepulse-server.onrender.com';
+    const isCapacitorNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
+
+    function getSavedServerUrl() {
+      const saved = (localStorage.getItem('safepulse_server_url') || '').trim().replace(/\/+$/, '');
+      if (saved) return saved;
+      if (isCapacitorNative || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:') {
+        return DEFAULT_CLOUD_SERVER;
+      }
+      return '';
+    }
+
+    function getPublicAppOrigin() {
+      const base = getSavedServerUrl();
+      return base || window.location.origin;
+    }
+
+    function updateServerUrlLabels() {
+      const custom = getSavedServerUrl();
+      const label = custom ? custom.replace(/^https?:\/\//, '') : 'Local Server (Auto)';
+      const authLbl = document.getElementById('auth-server-label');
+      const profLbl = document.getElementById('profile-server-label');
+      if (authLbl) authLbl.innerText = label;
+      if (profLbl) profLbl.innerText = label;
+    }
+
+    function configureServerUrl() {
+      const current = getSavedServerUrl() || window.location.origin;
+      const input = prompt(
+        'Enter SafePulse Backend Server URL\n(e.g. https://safepulse-server.onrender.com or http://192.168.1.35:3001)\nLeave empty to use auto-detect:',
+        current
+      );
+      if (input === null) return;
+      const cleaned = input.trim().replace(/\/+$/, '');
+      if (!cleaned) {
+        localStorage.removeItem('safepulse_server_url');
+      } else {
+        localStorage.setItem('safepulse_server_url', cleaned);
+      }
+      updateServerUrlLabels();
+      refreshGuardianLinks();
+      showToast('Backend server updated');
+    }
+
+    // Automatically route /api/* calls to configured server when bundled in Capacitor APK
+    const _nativeFetch = window.fetch.bind(window);
+    window.fetch = function(input, init) {
+      if (typeof input === 'string' && input.startsWith('/api/')) {
+        const base = getSavedServerUrl();
+        if (base) input = base + input;
+      }
+      return _nativeFetch(input, init);
+    };
+
     // State
     let authToken = localStorage.getItem('safepulse_token') || '';
     let currentUser = null;
@@ -1594,7 +1656,7 @@
     }
 
     function refreshGuardianLinks() {
-      const url = getGuardianTrackerPath();
+      const url = getPublicAppOrigin() + getGuardianTrackerPath();
       const desktopBtn = document.getElementById('guardian-portal-btn');
       const appBtn = document.getElementById('app-guardian-map-link');
       if (desktopBtn) desktopBtn.href = url;
@@ -1604,6 +1666,10 @@
     function updateSecureContextNotice(blockedByHttp) {
       const notice = document.getElementById('gps-context-notice');
       if (!notice) return;
+      if (isCapacitorNative) {
+        notice.style.display = 'none';
+        return;
+      }
       if (blockedByHttp || !window.isSecureContext) {
         notice.style.display = 'block';
       } else {
@@ -1611,23 +1677,49 @@
       }
     }
 
-    // Initial Geolocation Setup
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          currentLat = pos.coords.latitude;
-          currentLng = pos.coords.longitude;
-          currentAccuracy = Math.round(pos.coords.accuracy || 4);
-          updateSecureContextNotice(false);
-          onLocationUpdated(currentLat, currentLng, currentAccuracy, 'HARDWARE_GPS');
-        },
-        (err) => {
-          console.log('GPS startup notice:', err.message);
-          if (!window.isSecureContext) updateSecureContextNotice(true);
-        },
-        { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
-      );
+    function getCapacitorGeolocationPlugin() {
+      return window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Geolocation
+        ? window.Capacitor.Plugins.Geolocation
+        : null;
     }
+
+    // Initial Geolocation Setup
+    updateServerUrlLabels();
+    (async () => {
+      const capGeo = getCapacitorGeolocationPlugin();
+      if (capGeo && isCapacitorNative) {
+        try {
+          await capGeo.requestPermissions();
+          const pos = await capGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+          if (pos?.coords) {
+            currentLat = pos.coords.latitude;
+            currentLng = pos.coords.longitude;
+            currentAccuracy = Math.round(pos.coords.accuracy || 4);
+            updateSecureContextNotice(false);
+            onLocationUpdated(currentLat, currentLng, currentAccuracy, 'HARDWARE_GPS');
+          }
+        } catch (e) {
+          console.log('Native GPS startup notice:', e);
+        }
+        return;
+      }
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            currentLat = pos.coords.latitude;
+            currentLng = pos.coords.longitude;
+            currentAccuracy = Math.round(pos.coords.accuracy || 4);
+            updateSecureContextNotice(false);
+            onLocationUpdated(currentLat, currentLng, currentAccuracy, 'HARDWARE_GPS');
+          },
+          (err) => {
+            console.log('GPS startup notice:', err.message);
+            if (!window.isSecureContext) updateSecureContextNotice(true);
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 5000 }
+        );
+      }
+    })();
 
     // Battery Telemetry
     if (navigator.getBattery) {
@@ -1876,9 +1968,26 @@
     }
 
     // High Accuracy GPS Acquisition (User Gesture)
-    function locateUserRealGPS() {
+    async function locateUserRealGPS() {
       if (isSimulating) {
         toggleWalkingSimulation(); // Stop simulation if active
+      }
+      const capGeo = getCapacitorGeolocationPlugin();
+      if (capGeo && isCapacitorNative) {
+        showToast('Acquiring Native Android GPS Lock...');
+        try {
+          await capGeo.requestPermissions();
+          const pos = await capGeo.getCurrentPosition({ enableHighAccuracy: true, timeout: 10000 });
+          if (pos?.coords) {
+            updateSecureContextNotice(false);
+            onLocationUpdated(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy || 4), 'HARDWARE_GPS');
+            showToast(`📍 Exact GPS Acquired (±${Math.round(pos.coords.accuracy || 4)}m)`);
+            return;
+          }
+        } catch (err) {
+          showToast('⚠️ Enable Android Location/GPS permission');
+          return;
+        }
       }
       if (!navigator.geolocation) {
         showToast('Geolocation not supported — Tap map to set location');
@@ -1935,10 +2044,27 @@
     }
 
     // Continuous Geolocation Watch
-    function startContinuousLocationWatch() {
-      if (watchId !== null && navigator.geolocation) {
-        navigator.geolocation.clearWatch(watchId);
+    async function startContinuousLocationWatch() {
+      const capGeo = getCapacitorGeolocationPlugin();
+      if (watchId !== null) {
+        if (capGeo && isCapacitorNative) {
+          await capGeo.clearWatch({ id: watchId }).catch(() => {});
+        } else if (navigator.geolocation) {
+          navigator.geolocation.clearWatch(watchId);
+        }
         watchId = null;
+      }
+      if (capGeo && isCapacitorNative) {
+        try {
+          await capGeo.requestPermissions();
+          watchId = await capGeo.watchPosition({ enableHighAccuracy: true, timeout: 10000 }, (pos, err) => {
+            if (err || !pos?.coords || isSimulating) return;
+            onLocationUpdated(pos.coords.latitude, pos.coords.longitude, Math.round(pos.coords.accuracy || 5), 'HARDWARE_GPS');
+          });
+        } catch (e) {
+          console.log('Native watch notice:', e);
+        }
+        return;
       }
       if (navigator.geolocation) {
         watchId = navigator.geolocation.watchPosition(
@@ -2427,12 +2553,12 @@
     }
 
     function openLiveTrackerWindow() {
-      window.open(getGuardianTrackerPath(), '_blank');
+      window.open(getPublicAppOrigin() + getGuardianTrackerPath(), '_blank');
     }
 
     // --- WHATSAPP & SHARING LOGIC ---
     function shareWhatsAppSOS() {
-      const hostUrl = window.location.origin;
+      const hostUrl = getPublicAppOrigin();
       const trackingUrl = hostUrl + getGuardianTrackerPath();
       const victimName = currentProfile?.fullName || 'Priya Sharma';
       const address = currentProfile?.homeAddress || 'Campus Hostel / New Delhi';
@@ -2458,7 +2584,7 @@ ${trackingUrl}
     }
 
     function shareNativeSheet() {
-      const hostUrl = window.location.origin;
+      const hostUrl = getPublicAppOrigin();
       const trackingUrl = hostUrl + getGuardianTrackerPath();
       const victimName = currentProfile?.fullName || 'Priya Sharma';
 

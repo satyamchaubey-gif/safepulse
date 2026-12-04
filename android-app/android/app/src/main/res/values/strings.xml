@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SafePulse</string>
+    <string name="title_activity_main">SafePulse</string>
+    <string name="package_name">org.safepulse.app</string>
+    <string name="custom_url_scheme">org.safepulse.app</string>
+</resources>

@@ -1,0 +1,13 @@
+{
+  "appId": "org.safepulse.app",
+  "appName": "SafePulse",
+  "webDir": "../server/public",
+  "android": {
+    "allowMixedContent": true,
+    "backgroundColor": "#020204"
+  },
+  "server": {
+    "androidScheme": "https",
+    "cleartext": true
+  }
+}
