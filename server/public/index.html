@@ -539,6 +539,63 @@
       border-color: rgba(255, 255, 255, 0.08);
       cursor: default;
     }
+    .phone-input-wrap {
+      display: flex;
+      align-items: stretch;
+      width: 100%;
+      background: rgba(5, 9, 6, 0.8);
+      border: 1px solid rgba(34, 197, 94, 0.22);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .phone-input-wrap:focus-within {
+      border-color: var(--accent-primary);
+      background: rgba(5, 9, 6, 0.98);
+    }
+    .phone-input-wrap.whatsapp-accent {
+      border-color: rgba(37, 211, 102, 0.4);
+    }
+    .phone-input-wrap:has(input:disabled) {
+      background: rgba(5, 9, 6, 0.42);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+    .phone-cc-select {
+      background: rgba(34, 197, 94, 0.1);
+      border: none;
+      border-right: 1px solid rgba(34, 197, 94, 0.22);
+      color: var(--accent-success-light);
+      font-size: 13px;
+      font-weight: 700;
+      font-family: inherit;
+      padding: 11px 6px 11px 10px;
+      outline: none;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .phone-cc-select:disabled {
+      opacity: 1;
+      color: var(--accent-success-light);
+      background: rgba(34, 197, 94, 0.05);
+      border-right-color: rgba(255, 255, 255, 0.08);
+      cursor: default;
+    }
+    .phone-num-input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      padding: 11px 12px;
+      color: #FFF;
+      font-size: 14px;
+      font-family: inherit;
+      outline: none;
+    }
+    .phone-num-input:disabled {
+      opacity: 1;
+      color: var(--text-primary);
+      cursor: default;
+    }
 
     /* Modals & Overlays */
     .modal-overlay {
@@ -885,14 +942,15 @@
           <input type="text" id="reg-fullname" class="input-box" placeholder="e.g. Priya Sharma">
         </div>
         
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-          <div class="input-group">
-            <label class="input-label">Gmail / Email</label>
-            <input type="email" id="reg-email" class="input-box" placeholder="name@gmail.com">
-          </div>
-          <div class="input-group">
-            <label class="input-label">Primary Phone</label>
-            <input type="tel" id="reg-phone" class="input-box" placeholder="+91 98765 00000">
+        <div class="input-group">
+          <label class="input-label">Gmail / Email</label>
+          <input type="email" id="reg-email" class="input-box" placeholder="name@gmail.com">
+        </div>
+        <div class="input-group">
+          <label class="input-label">Primary Phone</label>
+          <div class="phone-input-wrap">
+            <select id="reg-phone-cc" class="phone-cc-select" aria-label="Country code"></select>
+            <input type="tel" id="reg-phone" class="phone-num-input" inputmode="tel" placeholder="98765 00000" oninput="normalizeTypedPhone('reg-phone-cc', this)">
           </div>
         </div>
 
@@ -901,7 +959,10 @@
             <span>WhatsApp Emergency Number</span>
             <span style="color:var(--accent-whatsapp); font-size:10px;">Direct Broadcast</span>
           </label>
-          <input type="tel" id="reg-whatsapp" class="input-box" placeholder="+91 98765 00000" style="border-color: rgba(37, 211, 102, 0.4);">
+          <div class="phone-input-wrap whatsapp-accent">
+            <select id="reg-whatsapp-cc" class="phone-cc-select" aria-label="WhatsApp country code"></select>
+            <input type="tel" id="reg-whatsapp" class="phone-num-input" inputmode="tel" placeholder="98765 00000 (same if blank)" oninput="normalizeTypedPhone('reg-whatsapp-cc', this)">
+          </div>
         </div>
 
         <div class="input-group">
@@ -1269,14 +1330,15 @@
               <input type="text" id="prof-fullname" class="input-box profile-editable" value="Priya Sharma" disabled>
             </div>
 
-            <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 10px;">
-              <div class="input-group">
-                <label class="input-label">Gmail / Google Account</label>
-                <input type="email" id="prof-email" class="input-box profile-editable" value="priya@safepulse.org" disabled>
-              </div>
-              <div class="input-group">
-                <label class="input-label">Primary Mobile Phone</label>
-                <input type="tel" id="prof-phone" class="input-box profile-editable" value="+919876543210" disabled>
+            <div class="input-group">
+              <label class="input-label">Gmail / Google Account</label>
+              <input type="email" id="prof-email" class="input-box profile-editable" value="priya@safepulse.org" disabled>
+            </div>
+            <div class="input-group">
+              <label class="input-label">Primary Mobile Phone</label>
+              <div class="phone-input-wrap">
+                <select id="prof-phone-cc" class="phone-cc-select profile-editable" aria-label="Country code" disabled></select>
+                <input type="tel" id="prof-phone" class="phone-num-input profile-editable" inputmode="tel" value="9876543210" oninput="normalizeTypedPhone('prof-phone-cc', this)" disabled>
               </div>
             </div>
 
@@ -1285,7 +1347,10 @@
                 <span>WhatsApp Emergency Number</span>
                 <span style="color:var(--accent-whatsapp); font-size:10px;">Direct Broadcast</span>
               </label>
-              <input type="tel" id="prof-whatsapp" class="input-box profile-editable" value="+919876543210" disabled>
+              <div class="phone-input-wrap whatsapp-accent">
+                <select id="prof-whatsapp-cc" class="phone-cc-select profile-editable" aria-label="WhatsApp country code" disabled></select>
+                <input type="tel" id="prof-whatsapp" class="phone-num-input profile-editable" inputmode="tel" value="9876543210" oninput="normalizeTypedPhone('prof-whatsapp-cc', this)" disabled>
+              </div>
             </div>
 
             <div class="input-group">
@@ -1516,11 +1581,17 @@
         </div>
         <div class="input-group">
           <label class="input-label">Phone Number</label>
-          <input type="tel" id="new-contact-phone" class="input-box" placeholder="+91 98765 11111">
+          <div class="phone-input-wrap">
+            <select id="new-contact-phone-cc" class="phone-cc-select" aria-label="Guardian country code"></select>
+            <input type="tel" id="new-contact-phone" class="phone-num-input" inputmode="tel" placeholder="98765 11111" oninput="normalizeTypedPhone('new-contact-phone-cc', this)">
+          </div>
         </div>
         <div class="input-group">
           <label class="input-label">WhatsApp Number</label>
-          <input type="tel" id="new-contact-whatsapp" class="input-box" placeholder="+91 98765 11111">
+          <div class="phone-input-wrap whatsapp-accent">
+            <select id="new-contact-whatsapp-cc" class="phone-cc-select" aria-label="Guardian WhatsApp country code"></select>
+            <input type="tel" id="new-contact-whatsapp" class="phone-num-input" inputmode="tel" placeholder="98765 11111 (same if blank)" oninput="normalizeTypedPhone('new-contact-whatsapp-cc', this)">
+          </div>
         </div>
         <div class="input-group">
           <label class="input-label">Relationship</label>
@@ -2559,8 +2630,8 @@
     async function handleManualRegister() {
       const fullName = document.getElementById('reg-fullname').value.trim();
       const email = document.getElementById('reg-email').value.trim();
-      const phone = document.getElementById('reg-phone').value.trim();
-      const whatsappNumber = document.getElementById('reg-whatsapp').value.trim() || phone;
+      const phone = getPhoneField('reg-phone-cc', 'reg-phone');
+      const whatsappNumber = getPhoneField('reg-whatsapp-cc', 'reg-whatsapp') || phone;
       const homeAddress = document.getElementById('reg-address').value.trim();
       const emergencyBloodGroup = document.getElementById('reg-blood').value;
       const emergencyPin = document.getElementById('reg-pin').value.trim() || '4321';
@@ -3308,14 +3379,21 @@ ${trackingUrl}
       }
     }
 
-    function openAddContactModal() { document.getElementById('add-contact-modal').style.display = 'flex'; }
+    function openAddContactModal() {
+      document.getElementById('new-contact-name').value = '';
+      setPhoneField('new-contact-phone-cc', 'new-contact-phone', '');
+      setPhoneField('new-contact-whatsapp-cc', 'new-contact-whatsapp', '');
+      document.getElementById('new-contact-rel').value = '';
+      document.getElementById('new-contact-email').value = '';
+      document.getElementById('add-contact-modal').style.display = 'flex';
+    }
     function closeAddContactModal() { document.getElementById('add-contact-modal').style.display = 'none'; }
     async function saveNewContact() {
-      const name = document.getElementById('new-contact-name').value;
-      const phone = document.getElementById('new-contact-phone').value;
-      const whatsappNumber = document.getElementById('new-contact-whatsapp').value || phone;
-      const rel = document.getElementById('new-contact-rel').value;
-      const email = document.getElementById('new-contact-email').value;
+      const name = document.getElementById('new-contact-name').value.trim();
+      const phone = getPhoneField('new-contact-phone-cc', 'new-contact-phone');
+      const whatsappNumber = getPhoneField('new-contact-whatsapp-cc', 'new-contact-whatsapp') || phone;
+      const rel = document.getElementById('new-contact-rel').value.trim();
+      const email = document.getElementById('new-contact-email').value.trim();
       if (!name || !phone) return alert('Name and phone required');
 
       await fetch('/api/contacts', {
@@ -3438,8 +3516,8 @@ ${trackingUrl}
       if (!prof) return;
       document.getElementById('prof-fullname').value = prof.fullName || 'Priya Sharma';
       document.getElementById('prof-email').value = prof.user?.email || currentUser?.email || 'priya@safepulse.org';
-      document.getElementById('prof-phone').value = prof.user?.phone || currentUser?.phone || '+919876543210';
-      document.getElementById('prof-whatsapp').value = prof.whatsappNumber || '+919876543210';
+      setPhoneField('prof-phone-cc', 'prof-phone', prof.user?.phone || currentUser?.phone || '+919876543210');
+      setPhoneField('prof-whatsapp-cc', 'prof-whatsapp', prof.whatsappNumber || prof.user?.phone || '+919876543210');
       document.getElementById('prof-address').value = prof.homeAddress || 'Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007';
       document.getElementById('prof-blood').value = prof.emergencyBloodGroup || 'B+';
       document.getElementById('prof-pin').value = prof.emergencyPin || '4321';
@@ -3494,10 +3572,10 @@ ${trackingUrl}
     }
 
     async function saveProfile() {
-      const fullName = document.getElementById('prof-fullname').value;
-      const email = document.getElementById('prof-email').value;
-      const phone = document.getElementById('prof-phone').value;
-      const whatsappNumber = document.getElementById('prof-whatsapp').value;
+      const fullName = document.getElementById('prof-fullname').value.trim();
+      const email = document.getElementById('prof-email').value.trim();
+      const phone = getPhoneField('prof-phone-cc', 'prof-phone');
+      const whatsappNumber = getPhoneField('prof-whatsapp-cc', 'prof-whatsapp') || phone;
       const homeAddress = document.getElementById('prof-address').value;
       const emergencyBloodGroup = document.getElementById('prof-blood').value;
       const emergencyPin = document.getElementById('prof-pin').value;
@@ -3690,9 +3768,100 @@ ${trackingUrl}
       }
     }
 
+    const SAFE_COUNTRY_CODES = [
+      { code: '+91', label: '🇮🇳 +91' },
+      { code: '+1', label: '🇺🇸 +1' },
+      { code: '+44', label: '🇬🇧 +44' },
+      { code: '+971', label: '🇦🇪 +971' },
+      { code: '+65', label: '🇸🇬 +65' },
+      { code: '+61', label: '🇦🇺 +61' },
+      { code: '+49', label: '🇩🇪 +49' },
+      { code: '+81', label: '🇯🇵 +81' },
+      { code: '+966', label: '🇸🇦 +966' },
+      { code: '+977', label: '🇳🇵 +977' },
+      { code: '+880', label: '🇧🇩 +880' }
+    ];
+
+    function initCountryCodeSelects() {
+      document.querySelectorAll('.phone-cc-select').forEach(sel => {
+        if (sel.options.length > 0) return;
+        SAFE_COUNTRY_CODES.forEach(item => {
+          const opt = document.createElement('option');
+          opt.value = item.code;
+          opt.textContent = item.label;
+          if (item.code === '+91') opt.selected = true;
+          sel.appendChild(opt);
+        });
+      });
+    }
+
+    function splitPhoneAndCode(raw) {
+      const cleaned = String(raw || '').trim().replace(/[\s()-]/g, '');
+      if (!cleaned) return { code: '+91', local: '' };
+
+      const sorted = [...SAFE_COUNTRY_CODES].sort((a, b) => b.code.length - a.code.length);
+      for (const item of sorted) {
+        if (cleaned.startsWith(item.code)) {
+          return { code: item.code, local: cleaned.slice(item.code.length) };
+        }
+      }
+      if (cleaned.startsWith('+')) {
+        const match = cleaned.match(/^(\+\d{1,3})(\d+)$/);
+        if (match) return { code: match[1], local: match[2] };
+      }
+      if (/^91\d{10}$/.test(cleaned)) {
+        return { code: '+91', local: cleaned.slice(2) };
+      }
+      return { code: '+91', local: cleaned };
+    }
+
+    function ensureSelectCode(sel, code) {
+      if (!sel || !code) return;
+      const exists = Array.from(sel.options).some(o => o.value === code);
+      if (!exists) {
+        const opt = document.createElement('option');
+        opt.value = code;
+        opt.textContent = code;
+        sel.appendChild(opt);
+      }
+      sel.value = code;
+    }
+
+    function setPhoneField(ccId, inputId, fullValue) {
+      const sel = document.getElementById(ccId);
+      const inp = document.getElementById(inputId);
+      const { code, local } = splitPhoneAndCode(fullValue);
+      ensureSelectCode(sel, code);
+      if (inp) inp.value = local;
+    }
+
+    function getPhoneField(ccId, inputId) {
+      const sel = document.getElementById(ccId);
+      const inp = document.getElementById(inputId);
+      const raw = (inp ? inp.value : '').trim().replace(/[\s()-]/g, '');
+      if (!raw) return '';
+      if (raw.startsWith('+')) return raw;
+      const code = (sel && sel.value) ? sel.value : '+91';
+      return code + raw;
+    }
+
+    function normalizeTypedPhone(ccId, inputEl) {
+      if (!inputEl) return;
+      const raw = inputEl.value.trim();
+      if (raw.startsWith('+')) {
+        const { code, local } = splitPhoneAndCode(raw);
+        if (local) {
+          ensureSelectCode(document.getElementById(ccId), code);
+          inputEl.value = local;
+        }
+      }
+    }
+
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
+
+    initCountryCodeSelects();
 
     // Run Startup Check on Page Load
     startupCheck();
