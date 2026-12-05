@@ -3054,6 +3054,121 @@
       showToast('SOS Trigger Canceled');
     }
 
+    let circleContacts = [];
+    let activeSosWhatsappTargets = [];
+
+    function formatWhatsAppDigits(rawPhone) {
+      const digits = String(rawPhone || '').replace(/\D/g, '');
+      if (digits.length < 7) return '';
+      if (digits.length === 10) return '91' + digits;
+      return digits;
+    }
+
+    function buildGuardianSosMessage(contactName, relationship, trackingUrl) {
+      const victimName = currentProfile?.fullName || currentUser?.email || 'SafePulse Member';
+      const rel = String(relationship || '').toLowerCase();
+      const isParent = /(mother|mom|father|dad|parent|maa|mummy|papa)/.test(rel);
+      const relationPhrase = isParent ? 'aapki beti / beta' : 'aapke relative / close contact';
+      const greeting = contactName ? `${contactName}, ` : '';
+      const blood = currentProfile?.emergencyBloodGroup || 'Not specified';
+      const notes = currentProfile?.medicalNotes || 'None';
+      const mapsLink = `https://maps.google.com/?q=${currentLat.toFixed(6)},${currentLng.toFixed(6)}`;
+
+      return [
+        `🚨 *URGENT EMERGENCY SOS — SafePulse*`,
+        `${greeting}${relationPhrase} *${victimName}* ne abhi *SOS* dabaya hai aur unhe turant madad ki zaroorat hai!`,
+        ``,
+        `📍 *Google Maps Location:* ${mapsLink}`,
+        `🛰️ *Live Tracking Map:* ${trackingUrl}`,
+        `🔋 *Battery:* ${currentBattery}%`,
+        `🩸 *Blood Group:* ${blood}`,
+        `🩺 *Medical Notes:* ${notes}`,
+        ``,
+        `⚠️ Please turant call karein ya live location par pahunchein (Emergency: 112).`
+      ].join('\n');
+    }
+
+    function openWhatsAppUrl(url) {
+      try {
+        const win = window.open(url, '_blank', 'noopener');
+        if (win) return true;
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function renderActiveSosContactsUI() {
+      const container = document.getElementById('active-contacts-notified');
+      if (!container) return;
+
+      if (!activeSosWhatsappTargets.length) {
+        container.innerHTML = `
+          <div style="background:var(--bg-surface-elevated); padding:10px 12px; border-radius:10px; border-left:3px solid #F59E0B;">
+            <div style="font-size:12px; font-weight:700; color:#FFF;">No Circle Contacts Added</div>
+            <div style="font-size:11px; color:var(--text-secondary); margin-top:2px;">
+              Tap "Broadcast WhatsApp Emergency SOS" below to choose any WhatsApp chat directly.
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const nextIdx = activeSosWhatsappTargets.findIndex(t => !t.opened);
+      const sentCount = activeSosWhatsappTargets.filter(t => t.opened).length;
+      const totalCount = activeSosWhatsappTargets.length;
+
+      let queueBanner = '';
+      if (nextIdx >= 0) {
+        const nextTarget = activeSosWhatsappTargets[nextIdx];
+        queueBanner = `
+          <button type="button" onclick="dispatchGuardianWhatsApp(${nextIdx})" class="btn btn-whatsapp" style="padding: 10px 12px; font-size: 12px; margin-bottom: 4px; width: 100%;">
+            📲 Send Next WhatsApp SOS → ${nextTarget.name} (${sentCount}/${totalCount} Sent)
+          </button>
+        `;
+      } else {
+        queueBanner = `
+          <div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:8px 10px; border-radius:10px; text-align:center; margin-bottom:4px;">
+            ✅ All ${totalCount} Circle WhatsApp Alerts Opened
+          </div>
+        `;
+      }
+
+      const cards = activeSosWhatsappTargets.map((t, idx) => `
+        <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid ${t.opened ? 'var(--accent-success)' : '#25D366'}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="min-width:0;">
+            <div style="font-size:12px; font-weight:700; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${t.name} (${t.relationship || 'Guardian'})
+            </div>
+            <div style="font-size:11px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'}; margin-top:1px;">
+              ${t.opened ? '✅ WhatsApp Launched' : '⏳ Ready to Send'} • ${t.displayPhone}
+            </div>
+          </div>
+          <button type="button" onclick="dispatchGuardianWhatsApp(${idx})" style="flex-shrink:0; background:rgba(37,211,102,0.16); border:1px solid rgba(37,211,102,0.45); color:#4ADE80; border-radius:8px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">
+            ${t.opened ? 'Resend' : 'WhatsApp'}
+          </button>
+        </div>
+      `).join('');
+
+      container.innerHTML = queueBanner + cards;
+    }
+
+    function dispatchGuardianWhatsApp(idx) {
+      const target = activeSosWhatsappTargets[idx];
+      if (!target) return;
+      target.opened = true;
+      renderActiveSosContactsUI();
+      openWhatsAppUrl(target.url);
+    }
+
     async function activateEmergencyNow() {
       clearInterval(countdownInterval);
       document.getElementById('sos-trigger-modal').style.display = 'none';
@@ -3074,7 +3189,7 @@
         const trigData = await trigRes.json();
         currentSessionId = trigData.sessionId;
 
-        // 2. Activate & notify circle
+        // 2. Activate & prepare guardian WhatsApp messages
         const actRes = await fetch('/api/emergency/activate', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3100,37 +3215,50 @@
         document.getElementById('active-battery').innerText = currentBattery + '% Normal';
         document.getElementById('active-ping-time').innerText = 'Last ping: ' + new Date().toLocaleTimeString();
 
-        // Populate notified contacts
-        const container = document.getElementById('active-contacts-notified');
-        if (actData.notifications && actData.notifications.length > 0) {
-          container.innerHTML = actData.notifications.map(n => `
-            <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid var(--accent-success);">
-              <div style="font-size:12px; font-weight:700; color:#FFF;">${n.recipientName || 'Guardian'} (${n.relationship || 'Circle'})</div>
-              <div style="font-size:11px; color:var(--accent-success); margin-top:1px;">Delivered via ${n.channel} with Live Map Link</div>
-            </div>
-          `).join('');
-        } else {
-          container.innerHTML = `
-            <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid var(--accent-success);">
-              <div style="font-size:12px; font-weight:700; color:#FFF;">Mom (Sunita Sharma) • Mother</div>
-              <div style="font-size:11px; color:var(--accent-success);">SMS & WhatsApp Broadcast Dispatched</div>
-            </div>
-            <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid var(--accent-success);">
-              <div style="font-size:12px; font-weight:700; color:#FFF;">Dad (Rajesh Sharma) • Father</div>
-              <div style="font-size:11px; color:var(--accent-success);">SMS & WhatsApp Broadcast Dispatched</div>
-            </div>
-            <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid var(--accent-success);">
-              <div style="font-size:12px; font-weight:700; color:#FFF;">Campus Security / PCR (112)</div>
-              <div style="font-size:11px; color:var(--accent-success);">High Priority Emergency Beacon Dispatched</div>
-            </div>
-          `;
-        }
+        const trackingUrl = actData.trackingUrl || (getPublicAppOrigin() + getGuardianTrackerPath());
+        const rawList = (actData.notifications && actData.notifications.length > 0)
+          ? actData.notifications.map(n => ({
+              name: n.recipientName || 'Guardian',
+              relationship: n.relationship || 'Relative',
+              phone: n.recipientWhatsapp || n.recipientPhone || '',
+              message: n.whatsappMessage || ''
+            }))
+          : (circleContacts || []).map(c => ({
+              name: c.name || 'Guardian',
+              relationship: c.relationship || 'Relative',
+              phone: c.whatsappNumber || c.phone || '',
+              message: ''
+            }));
 
-        showToast('🚨 SOS Dispatched to Guardians');
+        activeSosWhatsappTargets = rawList
+          .map(item => {
+            const digits = formatWhatsAppDigits(item.phone);
+            if (!digits) return null;
+            const text = item.message || buildGuardianSosMessage(item.name, item.relationship, trackingUrl);
+            return {
+              name: item.name,
+              relationship: item.relationship,
+              displayPhone: item.phone,
+              digits,
+              url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
+              opened: false
+            };
+          })
+          .filter(Boolean);
+
+        if (activeSosWhatsappTargets.length > 0) {
+          dispatchGuardianWhatsApp(0);
+          showToast('📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name);
+        } else {
+          renderActiveSosContactsUI();
+          shareWhatsAppSOS();
+          showToast('🚨 SOS Activated — Select Guardian in WhatsApp');
+        }
 
       } catch (err) {
         console.error('Emergency activation error', err);
         document.getElementById('active-emergency-view').style.display = 'flex';
+        renderActiveSosContactsUI();
       }
     }
 
@@ -3177,29 +3305,14 @@
 
     // --- WHATSAPP & SHARING LOGIC ---
     function shareWhatsAppSOS() {
-      const hostUrl = getPublicAppOrigin();
-      const trackingUrl = hostUrl + getGuardianTrackerPath();
-      const victimName = currentProfile?.fullName || 'Priya Sharma';
-      const address = currentProfile?.homeAddress || 'Campus Hostel / New Delhi';
-      const blood = currentProfile?.emergencyBloodGroup || 'B+';
-      const notes = currentProfile?.medicalNotes || 'Carries inhaler';
-
-      const message = `🚨 *EMERGENCY SOS ALERT — SafePulse*
-*User:* ${victimName}
-*Status:* Emergency Panic SOS Triggered
-*Live Coordinates:* ${currentLat.toFixed(5)}, ${currentLng.toFixed(5)} (±${currentAccuracy}m)
-*Address:* ${address}
-*Device Battery:* ${currentBattery}%
-*Blood Group:* ${blood}
-*Medical Notes:* ${notes}
-
-📍 *Live Guardian GPS Tracking Map:*
-${trackingUrl}
-
-⚠️ *Please call back immediately or dispatch Campus Security / Police (112)!*`;
-
-      const encoded = encodeURIComponent(message);
-      window.open(`https://wa.me/?text=${encoded}`, '_blank');
+      const nextIdx = activeSosWhatsappTargets.findIndex(t => !t.opened);
+      if (nextIdx >= 0) {
+        dispatchGuardianWhatsApp(nextIdx);
+        return;
+      }
+      const trackingUrl = getPublicAppOrigin() + getGuardianTrackerPath();
+      const message = buildGuardianSosMessage('', 'relative', trackingUrl);
+      openWhatsAppUrl(`https://wa.me/?text=${encodeURIComponent(message)}`);
     }
 
     function shareNativeSheet() {
@@ -3316,8 +3429,9 @@ ${trackingUrl}
 
     // --- CONTACTS DATA ---
     function renderContactsList(list) {
+      circleContacts = Array.isArray(list) ? list : [];
       const container = document.getElementById('contacts-list');
-      container.innerHTML = (list || []).map(c => `
+      container.innerHTML = circleContacts.map(c => `
         <div class="card" style="margin-bottom:0;">
           <div style="display:flex; justify-content:space-between; align-items:flex-start;">
             <div>
@@ -3334,7 +3448,7 @@ ${trackingUrl}
               <a href="tel:${c.phone}" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(34, 197, 94, 0.4);">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#4ADE80" stroke-width="2.5"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
               </a>
-              <a href="https://wa.me/${(c.whatsappNumber || c.phone).replace(/[^0-9]/g, '')}?text=${encodeURIComponent('🚨 SafePulse Alert: ' + (currentProfile?.fullName || 'Priya') + ' has armed her guardian circle with you.')}" target="_blank" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(37, 211, 102, 0.4);">
+              <a href="https://wa.me/${formatWhatsAppDigits(c.whatsappNumber || c.phone)}?text=${encodeURIComponent(buildGuardianSosMessage(c.name, c.relationship, getPublicAppOrigin() + getGuardianTrackerPath()))}" target="_blank" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; text-decoration:none; border:1px solid rgba(37, 211, 102, 0.4);">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
               </a>
               <button onclick="deleteContact('${c.id}')" style="width:34px; height:34px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid rgba(239, 68, 68, 0.4); display:flex; align-items:center; justify-content:center; cursor:pointer;">

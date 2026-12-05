@@ -43,6 +43,38 @@ function getPublicBaseUrl(req?: Request): string {
   return `http://localhost:${SERVER_PORT}`;
 }
 
+function buildGuardianWhatsAppMessage(params: {
+  victimName: string;
+  contactName: string;
+  relationship: string;
+  lat?: number;
+  lng?: number;
+  battery: number;
+  trackingLink: string;
+  bloodGroup?: string | null;
+  medicalNotes?: string | null;
+}): string {
+  const rel = (params.relationship || '').toLowerCase();
+  const isParent = /(mother|mom|father|dad|parent|maa|mummy|papa)/.test(rel);
+  const relationPhrase = isParent ? 'aapki beti / beta' : 'aapke relative / close contact';
+  const greeting = params.contactName ? `${params.contactName}, ` : '';
+  const mapsLink =
+    params.lat && params.lng ? `https://maps.google.com/?q=${params.lat},${params.lng}` : 'Location pending';
+
+  return [
+    `🚨 *URGENT EMERGENCY SOS — SafePulse*`,
+    `${greeting}${relationPhrase} *${params.victimName}* ne abhi *SOS* dabaya hai aur unhe turant madad ki zaroorat hai!`,
+    ``,
+    `📍 *Google Maps Location:* ${mapsLink}`,
+    `🛰️ *Live Tracking Map:* ${params.trackingLink}`,
+    `🔋 *Battery:* ${params.battery}%`,
+    `🩸 *Blood Group:* ${params.bloodGroup || 'Not specified'}`,
+    `🩺 *Medical Notes:* ${params.medicalNotes || 'None'}`,
+    ``,
+    `⚠️ Please turant call karein ya live location par pahunchein (Emergency: 112).`,
+  ].join('\n');
+}
+
 // Helper to notify all emergency contacts and guardians
 async function notifyEmergencyContacts(session: any, user: any, locationData?: { lat?: number; lng?: number; battery?: number; baseUrl?: string }) {
   try {
@@ -55,7 +87,6 @@ async function notifyEmergencyContacts(session: any, user: any, locationData?: {
     const lat = locationData?.lat || session.lastLatitude;
     const lng = locationData?.lng || session.lastLongitude;
     const battery = locationData?.battery || session.batteryLevel || 85;
-    const mapsLink = lat && lng ? `https://www.google.com/maps?q=${lat},${lng}` : 'Location pending';
     const baseUrl = locationData?.baseUrl || `http://localhost:${SERVER_PORT}`;
     const trackingLink = `${baseUrl}/track/${session.id}`;
 
@@ -63,7 +94,18 @@ async function notifyEmergencyContacts(session: any, user: any, locationData?: {
 
     for (const contact of contacts) {
       const channel = contact.notificationPreference || NotificationChannel.SMS;
-      const message = `🚨 EMERGENCY ALERT from SafePulse! ${userName} has triggered a Panic SOS! Last known location: ${mapsLink}. Battery: ${battery}%. Track live: ${trackingLink} - Please respond or call emergency services immediately!`;
+      const recipientWhatsapp = contact.whatsappNumber || contact.phone;
+      const message = buildGuardianWhatsAppMessage({
+        victimName: userName,
+        contactName: contact.name,
+        relationship: contact.relationship,
+        lat,
+        lng,
+        battery,
+        trackingLink,
+        bloodGroup: user?.profile?.emergencyBloodGroup,
+        medicalNotes: user?.profile?.medicalNotes,
+      });
 
       const notification = await prisma.notification.create({
         data: {
@@ -77,12 +119,14 @@ async function notifyEmergencyContacts(session: any, user: any, locationData?: {
         },
       });
 
-      console.log(`📡 [EMERGENCY DISPATCH ${channel}] Sent to ${contact.name} (${contact.phone}): "${message}"`);
+      console.log(`📡 [WHATSAPP SOS DISPATCH READY] For ${contact.name} (${recipientWhatsapp}): ${trackingLink}`);
       notifications.push({
         ...notification,
         recipientName: contact.name,
         recipientPhone: contact.phone,
+        recipientWhatsapp,
         relationship: contact.relationship,
+        whatsappMessage: message,
       });
     }
 
