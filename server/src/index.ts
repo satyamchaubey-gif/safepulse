@@ -53,6 +53,7 @@ app.get('/health', (req, res) => {
 
 // Remote App Version Check for In-App Update Popup
 app.get('/api/app-version', (req, res) => {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const defaultNotes = [
     '6-Digit Email OTP Verification via Brevo',
     'Cleaner Login & Registration Flow',

@@ -608,6 +608,9 @@
       flex-direction: column;
       justify-content: flex-end;
     }
+    .modal-overlay.active {
+      display: flex;
+    }
     .modal-sheet {
       background: var(--bg-surface);
       border-top-left-radius: 28px;
@@ -2798,11 +2801,15 @@
       const laterBtn = document.getElementById('btn-dismiss-app-update');
       if (laterBtn) laterBtn.style.display = mustUpdate ? 'none' : 'inline-flex';
       modal.classList.add('active');
+      modal.style.display = 'flex';
     }
 
     function dismissAppUpdateModal() {
       const modal = document.getElementById('app-update-modal');
-      if (modal) modal.classList.remove('active');
+      if (modal) {
+        modal.classList.remove('active');
+        modal.style.display = 'none';
+      }
       if (pendingAppUpdateVersion) {
         sessionStorage.setItem('safepulse_update_dismissed_' + pendingAppUpdateVersion, '1');
       }
@@ -2819,7 +2826,7 @@
 
     async function checkForAppUpdate() {
       try {
-        const res = await fetchWithTimeout('/api/app-version', {}, 5000);
+        const res = await fetchWithTimeout('/api/app-version', {}, 20000);
         if (!res.ok) return;
         const info = await res.json();
         if (!info || !info.latestVersion) return;
