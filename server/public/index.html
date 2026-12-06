@@ -1263,6 +1263,8 @@
             </p>
           </div>
 
+          <div id="checkin-broadcast-banner" style="display:none; margin-bottom: 14px;"></div>
+
           <div id="checkins-list" style="display:flex; flex-direction:column; gap: 10px; margin-bottom: 20px;">
             <!-- Dynamically filled -->
           </div>
@@ -1614,21 +1616,44 @@
     <!-- ADD CHECKIN MODAL -->
     <div class="modal-overlay" id="add-checkin-modal">
       <div class="modal-sheet">
-        <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 14px;">Start Safe Arrival Watch</h3>
+        <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 12px;">Start Safe Arrival Watch</h3>
         <div class="input-group">
           <label class="input-label">Commute Journey / Destination</label>
-          <input type="text" id="new-checkin-title" class="input-box" value="Walking from Lab to Hostel">
+          <input type="text" id="new-checkin-title" class="input-box" placeholder="e.g. Metro to Home" value="Walking from Lab to Hostel">
         </div>
-        <label class="input-label">Expected Commute Duration</label>
-        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 16px;">
-          <button class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(15, this)">15m</button>
-          <button class="btn btn-secondary checkin-dur" style="background:var(--accent-success); color:#FFF;" onclick="setCheckinDuration(20, this)">20m</button>
-          <button class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(30, this)">30m</button>
-          <button class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(45, this)">45m</button>
+
+        <label class="input-label">Quick Presets</label>
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px;">
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(15, this)">15m</button>
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(30, this)">30m</button>
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(45, this)">45m</button>
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(60, this)">1 Hr</button>
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(120, this)">2 Hrs</button>
+          <button type="button" class="btn btn-secondary checkin-dur" onclick="setCheckinDuration(180, this)">3 Hrs</button>
         </div>
+
+        <label class="input-label">
+          <span>Custom Timer</span>
+          <span style="color:var(--accent-success-light); font-size:10px;">Set Hours & Minutes (up to 24h)</span>
+        </label>
+        <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px;">
+          <div style="display:flex; align-items:center; background:rgba(5,9,6,0.8); border:1px solid rgba(34,197,94,0.22); border-radius:12px; padding:0 12px;">
+            <input type="number" id="checkin-custom-hours" min="0" max="24" value="0" oninput="syncCustomCheckinTimer()" style="width:100%; background:transparent; border:none; color:#FFF; font-size:15px; font-weight:700; padding:10px 0; outline:none;">
+            <span style="font-size:12px; font-weight:700; color:var(--text-secondary);">hr</span>
+          </div>
+          <div style="display:flex; align-items:center; background:rgba(5,9,6,0.8); border:1px solid rgba(34,197,94,0.22); border-radius:12px; padding:0 12px;">
+            <input type="number" id="checkin-custom-mins" min="0" max="59" value="20" oninput="syncCustomCheckinTimer()" style="width:100%; background:transparent; border:none; color:#FFF; font-size:15px; font-weight:700; padding:10px 0; outline:none;">
+            <span style="font-size:12px; font-weight:700; color:var(--text-secondary);">min</span>
+          </div>
+        </div>
+
+        <div id="checkin-eta-preview" style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.28); border-radius:12px; padding:9px 12px; font-size:12px; color:var(--accent-success-light); font-weight:700; margin-bottom:14px; text-align:center;">
+          ⏱️ Timer: 20m • All Circle Contacts Notified
+        </div>
+
         <div style="display:flex; gap: 8px;">
-          <button class="btn btn-secondary" onclick="closeAddCheckInModal()">Cancel</button>
-          <button class="btn btn-safe" onclick="saveNewCheckIn()">Start Safe Arrival Watch</button>
+          <button type="button" class="btn btn-secondary" onclick="closeAddCheckInModal()">Cancel</button>
+          <button type="button" class="btn btn-safe" onclick="saveNewCheckIn()">Start Watch & Notify Circle</button>
         </div>
       </div>
     </div>
@@ -3534,30 +3559,195 @@
       }
     }
 
-    // --- CHECKINS ---
+    // --- CHECKINS (UNLIMITED TIMER + LIVE COUNTDOWN + ALL CIRCLE NOTIFICATIONS) ---
+    let activeCommuteWhatsappTargets = [];
+    let checkinCountdownInterval = null;
+    let latestCheckinsList = [];
+
+    function formatRemainingTimer(diffMs) {
+      const absSec = Math.floor(Math.abs(diffMs) / 1000);
+      const hrs = Math.floor(absSec / 3600);
+      const mins = Math.floor((absSec % 3600) / 60);
+      const secs = absSec % 60;
+      const pad = n => String(n).padStart(2, '0');
+      if (hrs > 0) return `${hrs}h ${pad(mins)}m ${pad(secs)}s`;
+      return `${pad(mins)}m ${pad(secs)}s`;
+    }
+
+    function updateCheckinCountdowns() {
+      document.querySelectorAll('.checkin-countdown').forEach(el => {
+        const arrivalStr = el.getAttribute('data-arrival');
+        if (!arrivalStr) return;
+        const diff = new Date(arrivalStr).getTime() - Date.now();
+        if (diff <= 0) {
+          el.textContent = `⚠️ OVERDUE +${formatRemainingTimer(diff)}`;
+          el.style.color = '#F87171';
+          el.style.background = 'rgba(239,68,68,0.16)';
+          el.style.borderColor = 'rgba(239,68,68,0.4)';
+        } else {
+          el.textContent = `⏳ ${formatRemainingTimer(diff)} left`;
+          el.style.color = '#4ADE80';
+          el.style.background = 'rgba(34,197,94,0.14)';
+          el.style.borderColor = 'rgba(34,197,94,0.35)';
+        }
+      });
+    }
+
+    function renderCommuteBroadcastBanner(eventLabel) {
+      const box = document.getElementById('checkin-broadcast-banner');
+      if (!box) return;
+      if (!activeCommuteWhatsappTargets.length) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      box.style.display = 'block';
+      const nextIdx = activeCommuteWhatsappTargets.findIndex(t => !t.opened);
+      const sentCount = activeCommuteWhatsappTargets.filter(t => t.opened).length;
+      const totalCount = activeCommuteWhatsappTargets.length;
+
+      const headerBtn = nextIdx >= 0
+        ? `<button type="button" onclick="dispatchCommuteWhatsApp(${nextIdx}, '${eventLabel}')" class="btn btn-whatsapp" style="padding:10px 12px; font-size:12px; width:100%; margin-bottom:8px;">
+             📲 Send Next Commute Update → ${activeCommuteWhatsappTargets[nextIdx].name} (${sentCount}/${totalCount})
+           </button>`
+        : `<div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:8px; border-radius:10px; text-align:center; margin-bottom:8px;">
+             ✅ All ${totalCount} Circle Contacts Notified (${eventLabel})
+           </div>`;
+
+      const rows = activeCommuteWhatsappTargets.map((t, idx) => `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:10px; background:rgba(5,9,6,0.65); border:1px solid rgba(34,197,94,0.18);">
+          <div style="min-width:0;">
+            <div style="font-size:12px; font-weight:700; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.name} (${t.relationship || 'Guardian'})</div>
+            <div style="font-size:10px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'};">
+              ${t.opened ? '✅ Notification Sent' : '⏳ Tap WhatsApp to Notify'} • ${t.displayPhone}
+            </div>
+          </div>
+          <button type="button" onclick="dispatchCommuteWhatsApp(${idx}, '${eventLabel}')" style="flex-shrink:0; background:rgba(37,211,102,0.16); border:1px solid rgba(37,211,102,0.45); color:#4ADE80; border-radius:8px; padding:5px 9px; font-size:11px; font-weight:800; cursor:pointer;">
+            ${t.opened ? 'Resend' : 'WhatsApp'}
+          </button>
+        </div>
+      `).join('');
+
+      box.innerHTML = `
+        <div class="card" style="margin-bottom:0; border-color: rgba(37,211,102,0.35); background: rgba(11,18,13,0.96);">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; font-weight:800; color:#4ADE80;">🔔 Circle Commute Alert (${eventLabel})</span>
+            <button type="button" onclick="document.getElementById('checkin-broadcast-banner').style.display='none'" style="background:none; border:none; color:var(--text-muted); font-size:12px; font-weight:700; cursor:pointer;">✕</button>
+          </div>
+          ${headerBtn}
+          <div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>
+        </div>
+      `;
+    }
+
+    function dispatchCommuteWhatsApp(idx, eventLabel) {
+      const target = activeCommuteWhatsappTargets[idx];
+      if (!target) return;
+      target.opened = true;
+      renderCommuteBroadcastBanner(eventLabel);
+      openWhatsAppUrl(target.url);
+    }
+
+    function prepareCommuteBroadcast(notifications, eventType, title, expectedArrival, trackingUrl) {
+      const rawList = (notifications && notifications.length > 0)
+        ? notifications.map(n => ({
+            name: n.recipientName || 'Guardian',
+            relationship: n.relationship || 'Relative',
+            phone: n.recipientWhatsapp || n.recipientPhone || '',
+            message: n.whatsappMessage || ''
+          }))
+        : (circleContacts || []).map(c => ({
+            name: c.name || 'Guardian',
+            relationship: c.relationship || 'Relative',
+            phone: c.whatsappNumber || c.phone || '',
+            message: ''
+          }));
+
+      const victimName = currentProfile?.fullName || currentUser?.email || 'SafePulse Member';
+      const etaText = expectedArrival ? new Date(expectedArrival).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : '';
+      const eventLabel = eventType === 'STARTED' ? 'Commute Started' : (eventType === 'COMPLETED' ? 'Safe Arrival' : 'Commute Closed');
+
+      activeCommuteWhatsappTargets = rawList
+        .map(item => {
+          const digits = formatWhatsAppDigits(item.phone);
+          if (!digits) return null;
+          const rel = String(item.relationship || '').toLowerCase();
+          const isParent = /(mother|mom|father|dad|parent|maa|mummy|papa)/.test(rel);
+          const relPhrase = isParent ? 'aapki beti / beta' : 'aapke relative / close contact';
+          const fallbackMsg = eventType === 'STARTED'
+            ? `🚶 *Safe Arrival Watch Started — SafePulse*\n${item.name}, ${relPhrase} *${victimName}* ne commute start kiya hai: *${title}*\n⏱️ Expected Arrival: ${etaText}\n🛰️ Live Map: ${trackingUrl || (getPublicAppOrigin() + getGuardianTrackerPath())}`
+            : `✅ *Commute ${eventType === 'COMPLETED' ? 'Safe Arrival' : 'Closed'} — SafePulse*\n${item.name}, ${relPhrase} *${victimName}* ne apna commute (*${title}*) safely close kar diya hai.`;
+          const text = item.message || fallbackMsg;
+          return {
+            name: item.name,
+            relationship: item.relationship,
+            displayPhone: item.phone,
+            url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
+            opened: false
+          };
+        })
+        .filter(Boolean);
+
+      renderCommuteBroadcastBanner(eventLabel);
+      if (activeCommuteWhatsappTargets.length > 0) {
+        dispatchCommuteWhatsApp(0, eventLabel);
+      }
+    }
+
     function renderCheckIns(list) {
+      latestCheckinsList = Array.isArray(list) ? list : [];
       const container = document.getElementById('checkins-list');
-      container.innerHTML = (list || []).map(c => `
-        <div class="card" style="margin-bottom:0; border-color: ${c.status === 'COMPLETED' ? 'rgba(34, 197, 94, 0.45)' : 'rgba(16, 185, 129, 0.3)'};">
-          <div style="display:flex; justify-content:space-between; align-items:flex-start;">
+      if (checkinCountdownInterval) {
+        clearInterval(checkinCountdownInterval);
+        checkinCountdownInterval = null;
+      }
+
+      container.innerHTML = latestCheckinsList.map(c => {
+        const isActive = c.status === 'ACTIVE';
+        const statusBadgeClass = c.status === 'COMPLETED' ? 'badge-green' : (c.status === 'CANCELLED' ? 'badge-red' : 'badge-emerald');
+        const statusLabel = c.status === 'CANCELLED' ? 'CLOSED' : c.status;
+        const borderColor = c.status === 'COMPLETED'
+          ? 'rgba(34, 197, 94, 0.45)'
+          : (c.status === 'CANCELLED' ? 'rgba(148, 163, 184, 0.25)' : 'rgba(16, 185, 129, 0.4)');
+
+        return `
+        <div class="card" style="margin-bottom:0; border-color: ${borderColor};">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
             <div>
               <b style="font-size:15px; color:#FFF;">${c.title}</b>
               <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">
-                Expected Arrival: ${new Date(c.expectedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                ${isActive ? 'Target Arrival' : 'Closed / Expected'}: ${new Date(c.expectedArrival).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
               </div>
             </div>
-            <span class="badge ${c.status === 'COMPLETED' ? 'badge-green' : 'badge-emerald'}">${c.status}</span>
+            <span class="badge ${statusBadgeClass}">${statusLabel}</span>
           </div>
-          ${c.status !== 'COMPLETED' ? `
-            <div style="margin-top:10px;">
-              <button class="btn btn-safe" style="padding:9px; font-size:12px;" onclick="completeCheckin('${c.id}')">
+          ${isActive ? `
+            <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
+              <span class="checkin-countdown" data-arrival="${c.expectedArrival}" style="font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; padding:5px 10px; border-radius:9999px; border:1px solid rgba(34,197,94,0.35); background:rgba(34,197,94,0.14); color:#4ADE80;">
+                ⏳ Calculating...
+              </span>
+              <button type="button" onclick="openSOSModal()" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:8px; padding:5px 9px; font-size:11px; font-weight:800; cursor:pointer;">
+                🚨 SOS
+              </button>
+            </div>
+            <div style="margin-top:10px; display:flex; gap:8px;">
+              <button class="btn btn-safe" style="padding:9px; font-size:12px; flex:1;" onclick="completeCheckin('${c.id}')">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
-                Confirm Safe Arrival
+                Safe Arrival
+              </button>
+              <button class="btn btn-secondary" style="padding:9px 14px; font-size:12px; width:auto;" onclick="closeCheckin('${c.id}')">
+                Close
               </button>
             </div>
           ` : ''}
         </div>
-      `).join('');
+      `;
+      }).join('');
+
+      updateCheckinCountdowns();
+      if ((list || []).some(c => c.status === 'ACTIVE')) {
+        checkinCountdownInterval = setInterval(updateCheckinCountdowns, 1000);
+      }
     }
 
     async function loadCheckIns() {
@@ -3575,30 +3765,119 @@
         console.warn('Checkins loaded from cache:', e.message);
       }
     }
-    function openAddCheckInModal() { document.getElementById('add-checkin-modal').style.display = 'flex'; }
+
+    function updateCheckinEtaPreview() {
+      const mins = Math.max(1, Math.min(24 * 60, Number(selectedCheckinMins) || 20));
+      selectedCheckinMins = mins;
+      const eta = new Date(Date.now() + mins * 60 * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const hrs = Math.floor(mins / 60);
+      const remMins = mins % 60;
+      const durLabel = hrs > 0 ? `${hrs}h ${remMins}m` : `${mins}m`;
+      const preview = document.getElementById('checkin-eta-preview');
+      if (preview) {
+        preview.innerText = `⏱️ Timer: ${durLabel} (ETA ${eta}) • Notifies All Circle Contacts`;
+      }
+    }
+
+    function openAddCheckInModal() {
+      selectedCheckinMins = 20;
+      const hEl = document.getElementById('checkin-custom-hours');
+      const mEl = document.getElementById('checkin-custom-mins');
+      if (hEl) hEl.value = 0;
+      if (mEl) mEl.value = 20;
+      document.querySelectorAll('.checkin-dur').forEach(b => {
+        b.style.background = 'var(--bg-surface-elevated)';
+        b.style.color = 'var(--text-primary)';
+      });
+      updateCheckinEtaPreview();
+      document.getElementById('add-checkin-modal').style.display = 'flex';
+    }
     function closeAddCheckInModal() { document.getElementById('add-checkin-modal').style.display = 'none'; }
+
     function setCheckinDuration(mins, btn) {
       selectedCheckinMins = mins;
+      const hEl = document.getElementById('checkin-custom-hours');
+      const mEl = document.getElementById('checkin-custom-mins');
+      if (hEl) hEl.value = Math.floor(mins / 60);
+      if (mEl) mEl.value = mins % 60;
       document.querySelectorAll('.checkin-dur').forEach(b => { b.style.background = 'var(--bg-surface-elevated)'; b.style.color = 'var(--text-primary)'; });
-      btn.style.background = 'var(--accent-success)';
-      btn.style.color = '#FFF';
+      if (btn) {
+        btn.style.background = 'var(--accent-success)';
+        btn.style.color = '#FFF';
+      }
+      updateCheckinEtaPreview();
     }
-    async function saveNewCheckIn() {
-      const title = document.getElementById('new-checkin-title').value;
-      const expected = new Date(Date.now() + selectedCheckinMins * 60 * 1000).toISOString();
-      await fetch('/api/checkins', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
-        body: JSON.stringify({ title, destinationLatitude: currentLat, destinationLongitude: currentLng, expectedArrival: expected })
+
+    function syncCustomCheckinTimer() {
+      const hrs = Math.max(0, Math.min(24, parseInt(document.getElementById('checkin-custom-hours')?.value || '0', 10) || 0));
+      const mins = Math.max(0, Math.min(59, parseInt(document.getElementById('checkin-custom-mins')?.value || '0', 10) || 0));
+      const total = Math.max(1, hrs * 60 + mins);
+      selectedCheckinMins = total;
+      document.querySelectorAll('.checkin-dur').forEach(b => {
+        b.style.background = 'var(--bg-surface-elevated)';
+        b.style.color = 'var(--text-primary)';
       });
-      closeAddCheckInModal();
-      loadCheckIns();
-      showToast('Safe Commute Timer Started');
+      updateCheckinEtaPreview();
     }
+
+    async function saveNewCheckIn() {
+      const title = document.getElementById('new-checkin-title').value.trim() || 'Safe Commute';
+      const mins = Math.max(1, Math.min(24 * 60, Number(selectedCheckinMins) || 20));
+      const expected = new Date(Date.now() + mins * 60 * 1000).toISOString();
+
+      try {
+        const res = await fetch('/api/checkins', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
+          body: JSON.stringify({
+            title,
+            destinationLatitude: currentLat,
+            destinationLongitude: currentLng,
+            expectedArrival: expected,
+            durationMinutes: mins
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        closeAddCheckInModal();
+        await loadCheckIns();
+        prepareCommuteBroadcast(data.notifications, 'STARTED', title, expected, data.trackingUrl);
+        showToast(`⏱️ Commute Started (${mins}m) • All Circle Contacts Notified`);
+      } catch (e) {
+        closeAddCheckInModal();
+        showToast('Failed to start commute timer');
+      }
+    }
+
     async function completeCheckin(id) {
-      await fetch(`/api/checkins/${id}/complete`, { method: 'PUT', headers: { Authorization: 'Bearer ' + authToken } });
-      showToast('Safe Arrival Confirmed');
-      loadCheckIns();
+      const title = latestCheckinsList.find(x => x.id === id)?.title || 'Commute';
+      try {
+        const res = await fetch(`/api/checkins/${id}/complete`, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + authToken }
+        });
+        const data = await res.json().catch(() => ({}));
+        showToast('✅ Safe Arrival Confirmed • Circle Notified');
+        await loadCheckIns();
+        prepareCommuteBroadcast(data.notifications, 'COMPLETED', title, new Date().toISOString(), data.trackingUrl);
+      } catch (e) {
+        showToast('Failed to confirm safe arrival');
+      }
+    }
+
+    async function closeCheckin(id) {
+      const title = latestCheckinsList.find(x => x.id === id)?.title || 'Commute';
+      try {
+        const res = await fetch(`/api/checkins/${id}/cancel`, {
+          method: 'PUT',
+          headers: { Authorization: 'Bearer ' + authToken }
+        });
+        const data = await res.json().catch(() => ({}));
+        showToast('Commute Closed • All Circle Contacts Notified');
+        await loadCheckIns();
+        prepareCommuteBroadcast(data.notifications, 'CANCELLED', title, new Date().toISOString(), data.trackingUrl);
+      } catch (e) {
+        showToast('Failed to close commute');
+      }
     }
 
     // --- INCIDENT HISTORY ---
