@@ -1923,6 +1923,8 @@
     let currentLng = 77.1926;
     let currentAccuracy = 4;
     let currentBattery = 85;
+    let isBatteryCharging = false;
+    let batteryListenerBound = false;
 
     // Maps & Location State
     let appLiveMap = null;
@@ -2046,14 +2048,43 @@
       }
     })();
 
-    // Battery Telemetry
-    if (navigator.getBattery) {
-      navigator.getBattery().then(b => {
-        currentBattery = Math.round(b.level * 100);
-        const batEl = document.getElementById('battery-indicator');
-        if (batEl) batEl.innerText = currentBattery + '%';
-      });
+    // Live Battery Telemetry (Android Native Bridge + Web Battery API)
+    function updateBatteryUi() {
+      const batLabel = currentBattery + '% ' + (isBatteryCharging ? '⚡ Charging' : (currentBattery <= 20 ? '⚠️ Low' : 'Normal'));
+      const activeBat = document.getElementById('active-battery');
+      if (activeBat) activeBat.innerText = batLabel;
     }
+
+    async function refreshLiveBattery() {
+      try {
+        if (window.SafePulseNative && typeof window.SafePulseNative.getBatteryLevel === 'function') {
+          const nativeLevel = Number(window.SafePulseNative.getBatteryLevel());
+          if (Number.isFinite(nativeLevel) && nativeLevel >= 0 && nativeLevel <= 100) {
+            currentBattery = Math.round(nativeLevel);
+            isBatteryCharging = !!(typeof window.SafePulseNative.isCharging === 'function' && window.SafePulseNative.isCharging());
+            updateBatteryUi();
+            return currentBattery;
+          }
+        }
+        if (navigator.getBattery) {
+          const b = await navigator.getBattery();
+          const applyWebBattery = () => {
+            currentBattery = Math.round(b.level * 100);
+            isBatteryCharging = !!b.charging;
+            updateBatteryUi();
+          };
+          applyWebBattery();
+          if (!batteryListenerBound && typeof b.addEventListener === 'function') {
+            batteryListenerBound = true;
+            b.addEventListener('levelchange', applyWebBattery);
+            b.addEventListener('chargingchange', applyWebBattery);
+          }
+        }
+      } catch (e) {}
+      return currentBattery;
+    }
+    refreshLiveBattery();
+    setInterval(refreshLiveBattery, 10000);
 
     // Dynamic QR & Presentation Banner Sync
     try {
@@ -2238,6 +2269,7 @@
       const now = Date.now();
       if (!resetTrail && now - lastRadarPingAt < 800) return;
       lastRadarPingAt = now;
+      await refreshLiveBattery();
       try {
         const res = await fetch('/api/emergency/radar-ping', {
           method: 'POST',
@@ -2263,6 +2295,7 @@
     // Stream Location to Backend PostgreSQL during active SOS
     async function streamLocationToBackend() {
       if (!authToken || authToken === 'cached_offline_session' || !currentSessionId) return;
+      await refreshLiveBattery();
       try {
         const payload = {
           sessionId: currentSessionId,
@@ -3204,6 +3237,7 @@
     async function activateEmergencyNow() {
       clearInterval(countdownInterval);
       document.getElementById('sos-trigger-modal').style.display = 'none';
+      await refreshLiveBattery();
 
       try {
         // 1. Trigger session
@@ -3244,7 +3278,7 @@
         emergencyStreamTimer = setInterval(streamLocationToBackend, 3000);
 
         document.getElementById('active-coords').innerText = currentLat.toFixed(5) + ', ' + currentLng.toFixed(5);
-        document.getElementById('active-battery').innerText = currentBattery + '% Normal';
+        updateBatteryUi();
         document.getElementById('active-ping-time').innerText = 'Last ping: ' + new Date().toLocaleTimeString();
 
         const trackingUrl = actData.trackingUrl || (getPublicAppOrigin() + getGuardianTrackerPath());
