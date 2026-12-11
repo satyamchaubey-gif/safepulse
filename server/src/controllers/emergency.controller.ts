@@ -3,6 +3,13 @@ import { SessionStatus, NotificationChannel, NotificationStatus } from '@prisma/
 import { AuthRequest } from '../middleware/auth';
 import crypto from 'crypto';
 import prisma from '../lib/prisma';
+import {
+  activeEmergencyCache,
+  contactsCache,
+  historyCache,
+  profileCache,
+  publicProfileCache,
+} from '../lib/cache';
 
 const SERVER_PORT = process.env.PORT || 3000;
 
@@ -75,25 +82,37 @@ function buildGuardianWhatsAppMessage(params: {
   ].join('\n');
 }
 
-// Helper to notify all emergency contacts and guardians
-async function notifyEmergencyContacts(session: any, user: any, locationData?: { lat?: number; lng?: number; battery?: number; baseUrl?: string }) {
+// Helper to notify all emergency contacts and guardians using cached contacts + single batch insert
+async function notifyEmergencyContacts(
+  session: any,
+  user: any,
+  locationData?: { lat?: number; lng?: number; battery?: number; baseUrl?: string; contactsOverride?: any[] }
+) {
   try {
-    const contacts = await prisma.emergencyContact.findMany({
-      where: { userId: session.userId },
-      orderBy: { priority: 'asc' },
-    });
+    let contacts = locationData?.contactsOverride || contactsCache.get(session.userId);
+    if (!contacts) {
+      contacts = await prisma.emergencyContact.findMany({
+        where: { userId: session.userId },
+        orderBy: { priority: 'asc' },
+      });
+      contactsCache.set(session.userId, contacts);
+    }
 
-    const userName = user?.profile?.fullName || user?.email || 'A SafePulse User';
+    const userName = user?.profile?.fullName || user?.fullName || user?.email || 'A SafePulse User';
+    const bloodGroup = user?.profile?.emergencyBloodGroup || user?.emergencyBloodGroup;
+    const medicalNotes = user?.profile?.medicalNotes || user?.medicalNotes;
     const lat = locationData?.lat || session.lastLatitude;
     const lng = locationData?.lng || session.lastLongitude;
-    const battery = locationData?.battery || session.batteryLevel || 85;
+    const battery = locationData?.battery ?? session.batteryLevel ?? 85;
     const baseUrl = locationData?.baseUrl || `http://localhost:${SERVER_PORT}`;
     const trackingLink = `${baseUrl}/track/${session.id}`;
 
-    const notifications = [];
+    const now = new Date();
+    const batchRows: any[] = [];
+    const notifications: any[] = [];
 
     for (const contact of contacts) {
-      const channel = contact.notificationPreference || NotificationChannel.SMS;
+      const channel = (contact.notificationPreference || NotificationChannel.SMS) as NotificationChannel;
       const recipientWhatsapp = contact.whatsappNumber || contact.phone;
       const message = buildGuardianWhatsAppMessage({
         victimName: userName,
@@ -103,25 +122,26 @@ async function notifyEmergencyContacts(session: any, user: any, locationData?: {
         lng,
         battery,
         trackingLink,
-        bloodGroup: user?.profile?.emergencyBloodGroup,
-        medicalNotes: user?.profile?.medicalNotes,
+        bloodGroup,
+        medicalNotes,
       });
 
-      const notification = await prisma.notification.create({
-        data: {
-          userId: session.userId,
-          emergencySessionId: session.id,
-          recipientContactId: contact.id,
-          channel: channel as NotificationChannel,
-          status: NotificationStatus.SENT,
-          message,
-          sentAt: new Date(),
-        },
+      batchRows.push({
+        userId: session.userId,
+        emergencySessionId: session.id,
+        recipientContactId: contact.id,
+        channel,
+        status: NotificationStatus.SENT,
+        message,
+        sentAt: now,
       });
 
-      console.log(`📡 [WHATSAPP SOS DISPATCH READY] For ${contact.name} (${recipientWhatsapp}): ${trackingLink}`);
       notifications.push({
-        ...notification,
+        recipientContactId: contact.id,
+        channel,
+        status: NotificationStatus.SENT,
+        message,
+        sentAt: now,
         recipientName: contact.name,
         recipientPhone: contact.phone,
         recipientWhatsapp,
@@ -130,12 +150,115 @@ async function notifyEmergencyContacts(session: any, user: any, locationData?: {
       });
     }
 
+    if (batchRows.length > 0) {
+      await prisma.notification.createMany({ data: batchRows });
+    }
+
     return notifications;
   } catch (error) {
     console.error('Error notifying emergency contacts:', error);
     return [];
   }
 }
+
+export const instantSos = async (req: AuthRequest, res: Response) => {
+  try {
+    if (!req.user) {
+      return res.status(401).json({ message: 'Unauthorized' });
+    }
+
+    const userId = req.user.id;
+    const { emergencyType, latitude, longitude, accuracy, batteryLevel } = req.body;
+    const lat = latitude ? parseFloat(latitude) : undefined;
+    const lng = longitude ? parseFloat(longitude) : undefined;
+    const acc = accuracy ? parseFloat(accuracy) : 10;
+    const bat = batteryLevel !== undefined && batteryLevel !== null ? parseInt(batteryLevel, 10) : 85;
+    const now = new Date();
+
+    const cachedProfile = profileCache.get(userId);
+    const cachedContacts = contactsCache.get(userId);
+
+    const [session, dbProfile, dbContacts] = await Promise.all([
+      prisma.emergencySession.create({
+        data: {
+          userId,
+          status: SessionStatus.ACTIVE,
+          emergencyType: emergencyType || 'RAPID_PANIC_SOS',
+          activatedAt: now,
+          lastLatitude: lat,
+          lastLongitude: lng,
+          lastLocationAccuracy: acc,
+          lastLocationAt: now,
+          batteryLevel: Number.isFinite(bat) ? bat : 85,
+          ...(lat && lng
+            ? {
+                locationUpdates: {
+                  create: {
+                    latitude: lat,
+                    longitude: lng,
+                    accuracy: acc,
+                    batteryLevel: Number.isFinite(bat) ? bat : 85,
+                  },
+                },
+              }
+            : {}),
+        },
+      }),
+      cachedProfile
+        ? Promise.resolve(null)
+        : prisma.profile.findUnique({ where: { userId }, include: { user: true } }),
+      cachedContacts
+        ? Promise.resolve(null)
+        : prisma.emergencyContact.findMany({ where: { userId }, orderBy: { priority: 'asc' } }),
+    ]);
+
+    const profileObj = cachedProfile || dbProfile;
+    const contacts = cachedContacts || dbContacts || [];
+    if (!cachedProfile && dbProfile) profileCache.set(userId, dbProfile);
+    if (!cachedContacts && dbContacts) contactsCache.set(userId, dbContacts);
+
+    const token = crypto.randomBytes(32).toString('hex');
+    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const baseUrl = getPublicBaseUrl(req);
+
+    const [, notifications] = await Promise.all([
+      prisma.emergencyAccessToken.create({
+        data: {
+          emergencySessionId: session.id,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
+        },
+      }),
+      notifyEmergencyContacts(
+        session,
+        { email: req.user.email, profile: profileObj },
+        { lat, lng, battery: session.batteryLevel ?? 85, baseUrl, contactsOverride: contacts }
+      ),
+    ]);
+
+    const trackingUrl = `${baseUrl}/track/${session.id}`;
+    activeEmergencyCache.set(userId, {
+      active: {
+        ...session,
+        notifications,
+        trackingUrl,
+      },
+    });
+    historyCache.invalidate(userId);
+
+    res.status(201).json({
+      sessionId: session.id,
+      accessToken: token,
+      session,
+      trackingUrl,
+      notificationsDispatched: notifications.length,
+      notifications,
+    });
+  } catch (error) {
+    console.error('Instant SOS error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
 
 export const triggerEmergency = async (req: AuthRequest, res: Response) => {
   try {
@@ -170,6 +293,9 @@ export const triggerEmergency = async (req: AuthRequest, res: Response) => {
         expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
       },
     });
+
+    activeEmergencyCache.invalidate(req.user.id);
+    historyCache.invalidate(req.user.id);
 
     res.status(201).json({
       sessionId: session.id,
@@ -243,12 +369,19 @@ export const activateEmergency = async (req: Request, res: Response) => {
       baseUrl,
     });
 
-    res.json({
+    const payload = {
       session,
       trackingUrl: `${baseUrl}/track/${session.id}`,
       notificationsDispatched: notifications.length,
       notifications,
+    };
+
+    activeEmergencyCache.set(session.userId, {
+      active: { ...session, notifications, trackingUrl: payload.trackingUrl },
     });
+    historyCache.invalidate(session.userId);
+
+    res.json(payload);
   } catch (error) {
     console.error('Activate emergency error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -444,6 +577,12 @@ export const getActiveEmergency = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
+    const cached = activeEmergencyCache.get(req.user.id);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached.active);
+    }
+
     const activeSession = await prisma.emergencySession.findFirst({
       where: {
         userId: req.user.id,
@@ -459,6 +598,8 @@ export const getActiveEmergency = async (req: AuthRequest, res: Response) => {
     });
 
     if (!activeSession) {
+      activeEmergencyCache.set(req.user.id, { active: null });
+      res.setHeader('X-Cache', 'MISS');
       return res.json(null);
     }
 
@@ -467,11 +608,14 @@ export const getActiveEmergency = async (req: AuthRequest, res: Response) => {
       orderBy: { createdAt: 'desc' },
     });
 
-    res.json({
+    const activePayload = {
       ...activeSession,
       notifications,
       trackingUrl: `${getPublicBaseUrl(req)}/track/${activeSession.id}`,
-    });
+    };
+    activeEmergencyCache.set(req.user.id, { active: activePayload });
+    res.setHeader('X-Cache', 'MISS');
+    res.json(activePayload);
   } catch (error) {
     console.error('Get active emergency error:', error);
     res.status(500).json({ message: 'Internal server error' });
@@ -516,24 +660,30 @@ export const resolveEmergency = async (req: AuthRequest, res: Response) => {
       },
     });
 
-    // Notify contacts that the user is now SAFE!
-    const contacts = await prisma.emergencyContact.findMany({
-      where: { userId: session.userId },
-    });
+    activeEmergencyCache.set(session.userId, { active: null });
+    historyCache.invalidate(session.userId);
+
+    // Notify contacts that the user is now SAFE in one batch write!
+    let contacts = contactsCache.get(session.userId);
+    if (!contacts) {
+      contacts = await prisma.emergencyContact.findMany({
+        where: { userId: session.userId },
+      });
+      contactsCache.set(session.userId, contacts);
+    }
     const userName = session.user.profile?.fullName || 'User';
-    for (const c of contacts) {
-      await prisma.notification.create({
-        data: {
+    if (contacts.length > 0) {
+      await prisma.notification.createMany({
+        data: contacts.map((c: any) => ({
           userId: session.userId,
           emergencySessionId: session.id,
           recipientContactId: c.id,
-          channel: c.notificationPreference || NotificationChannel.SMS,
+          channel: (c.notificationPreference || NotificationChannel.SMS) as NotificationChannel,
           status: NotificationStatus.SENT,
           message: `✅ SAFE ALERT: ${userName} has marked themselves as SAFE. The emergency situation is now resolved.`,
           sentAt: new Date(),
-        },
+        })),
       });
-      console.log(`✅ [SAFE DISPATCH] Sent to ${c.name} (${c.phone}): "${userName} is marked as SAFE."`);
     }
 
     res.json(updatedSession);
@@ -564,6 +714,9 @@ export const cancelEmergency = async (req: AuthRequest, res: Response) => {
       data: { status: SessionStatus.CANCELLED, endedAt: new Date() },
     });
 
+    activeEmergencyCache.set(session.userId, { active: null });
+    historyCache.invalidate(session.userId);
+
     res.json(updatedSession);
   } catch (error) {
     console.error('Cancel emergency error:', error);
@@ -577,16 +730,30 @@ export const getEmergencyHistory = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
+    const cached = historyCache.get(req.user.id);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
+
     const sessions = await prisma.emergencySession.findMany({
       where: { userId: req.user.id },
       orderBy: { startedAt: 'desc' },
-      include: {
-        locationUpdates: {
-          orderBy: { timestamp: 'asc' },
-        },
+      take: 30,
+      select: {
+        id: true,
+        status: true,
+        emergencyType: true,
+        startedAt: true,
+        endedAt: true,
+        lastLatitude: true,
+        lastLongitude: true,
+        batteryLevel: true,
       },
     });
 
+    historyCache.set(req.user.id, sessions);
+    res.setHeader('X-Cache', 'MISS');
     res.json(sessions);
   } catch (error) {
     console.error('Get history error:', error);
@@ -602,19 +769,27 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
     // 1. Live Radar mode for any user (even before triggering SOS): /track/live-<userId>
     if (sessionId.startsWith('live-')) {
       const targetUserId = sessionId.slice(5);
-      const user = await prisma.user.findUnique({
-        where: { id: targetUserId },
-        select: { id: true, email: true, phone: true, profile: true },
-      });
+      let user = publicProfileCache.get(targetUserId);
+      if (!user) {
+        user = await prisma.user.findUnique({
+          where: { id: targetUserId },
+          select: { id: true, email: true, phone: true, profile: true },
+        });
+        if (user) publicProfileCache.set(targetUserId, user);
+      }
       if (!user) {
         return res.status(404).json({ message: 'User not found for live tracking' });
       }
 
-      const activeSess = await prisma.emergencySession.findFirst({
-        where: { userId: targetUserId, status: { in: [SessionStatus.ACTIVE, SessionStatus.ACTIVATING] } },
-        orderBy: { startedAt: 'desc' },
-        include: { locationUpdates: { orderBy: { timestamp: 'asc' } } },
-      });
+      const cachedActive = activeEmergencyCache.get(targetUserId);
+      let activeSess = cachedActive ? cachedActive.active : undefined;
+      if (activeSess === undefined) {
+        activeSess = await prisma.emergencySession.findFirst({
+          where: { userId: targetUserId, status: { in: [SessionStatus.ACTIVE, SessionStatus.ACTIVATING] } },
+          orderBy: { startedAt: 'desc' },
+          include: { locationUpdates: { orderBy: { timestamp: 'asc' } } },
+        });
+      }
 
       const radar = liveRadarStore.get(targetUserId);
 

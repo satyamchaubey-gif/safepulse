@@ -3,12 +3,12 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
-// Lightweight in-memory TTL cache so repeated profile/contacts/session reads respond in <1ms
+// Lightweight in-memory TTL cache so repeated reads respond in <1ms without hitting Supabase
 export class MemoryCache<T> {
   private store = new Map<string, CacheEntry<T>>();
   private defaultTtlMs: number;
 
-  constructor(defaultTtlMs = 5 * 60 * 1000) {
+  constructor(defaultTtlMs = 30 * 60 * 1000) {
     this.defaultTtlMs = defaultTtlMs;
   }
 
@@ -35,6 +35,10 @@ export class MemoryCache<T> {
   }
 }
 
-export const profileCache = new MemoryCache<any>(5 * 60 * 1000);
-export const contactsCache = new MemoryCache<any[]>(5 * 60 * 1000);
-export const authUserCache = new MemoryCache<any>(2 * 60 * 1000);
+export const profileCache = new MemoryCache<any>(30 * 60 * 1000);
+export const contactsCache = new MemoryCache<any[]>(30 * 60 * 1000);
+export const checkinsCache = new MemoryCache<any[]>(30 * 60 * 1000);
+export const historyCache = new MemoryCache<any[]>(30 * 60 * 1000);
+export const activeEmergencyCache = new MemoryCache<{ active: any }>(15 * 60 * 1000);
+export const publicProfileCache = new MemoryCache<any>(30 * 60 * 1000);
+export const authUserCache = new MemoryCache<any>(15 * 60 * 1000);

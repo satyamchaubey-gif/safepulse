@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import prisma from '../lib/prisma';
-import { authUserCache, profileCache } from '../lib/cache';
+import { authUserCache, profileCache, publicProfileCache } from '../lib/cache';
 
 export const getProfile = async (req: Request, res: Response) => {
   try {
@@ -100,6 +100,7 @@ export const updateProfile = async (req: Request, res: Response) => {
     });
 
     profileCache.set(userId, updatedProfile);
+    publicProfileCache.invalidate(userId);
     authUserCache.clear();
     res.json(updatedProfile);
   } catch (error) {

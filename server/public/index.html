@@ -1275,7 +1275,7 @@
           <div style="margin-bottom: 16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap: 12px;">
               <h2 style="font-size: 22px; font-weight: 800; letter-spacing: -0.4px; margin: 0;">Incident History</h2>
-              <button type="button" class="header-action-btn" onclick="loadHistory()">
+              <button type="button" class="header-action-btn" onclick="loadHistory(true)">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
                 Refresh
               </button>
@@ -1844,11 +1844,29 @@
       setJson(key, val) {
         try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {}
       },
+      markFresh(key) {
+        try { localStorage.setItem(key + '_ts', String(Date.now())); } catch (e) {}
+      },
+      invalidateFresh(key) {
+        try { localStorage.removeItem(key + '_ts'); } catch (e) {}
+      },
+      isFresh(key, ttlMs = 120000) {
+        try {
+          const ts = Number(localStorage.getItem(key + '_ts') || '0');
+          return ts > 0 && (Date.now() - ts) < ttlMs;
+        } catch (e) { return false; }
+      },
       saveSession(user, profile, contacts, creds) {
         if (!user) return;
         this.setJson('safepulse_cache_user', user);
-        if (profile) this.setJson('safepulse_cache_profile_' + user.id, profile);
-        if (contacts) this.setJson('safepulse_cache_contacts_' + user.id, contacts);
+        if (profile) {
+          this.setJson('safepulse_cache_profile_' + user.id, profile);
+          this.markFresh('safepulse_cache_profile_' + user.id);
+        }
+        if (contacts) {
+          this.setJson('safepulse_cache_contacts_' + user.id, contacts);
+          this.markFresh('safepulse_cache_contacts_' + user.id);
+        }
         if (creds && creds.identifier) {
           const accounts = this.getJson('safepulse_cache_accounts', {});
           accounts[creds.identifier.toLowerCase()] = {
@@ -2993,9 +3011,10 @@
       }
       if (uid) {
         const cachedContacts = SafePulseCache.getJson('safepulse_cache_contacts_' + uid);
-        const diagCircle = document.getElementById('diag-circle-text');
-        if (cachedContacts && diagCircle) {
-          diagCircle.innerText = cachedContacts.length + ' Contacts Armed';
+        if (cachedContacts) {
+          circleContacts = cachedContacts;
+          const diagCircle = document.getElementById('diag-circle-text');
+          if (diagCircle) diagCircle.innerText = cachedContacts.length + ' Contacts Armed';
         }
       }
 
@@ -3005,7 +3024,7 @@
         return;
       }
 
-      // 2. Refresh live from PostgreSQL in background
+      // 2. Refresh live from server RAM cache / PostgreSQL in background
       try {
         const [profRes, contactsRes] = await Promise.all([
           fetchWithTimeout('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }, 6000),
@@ -3019,10 +3038,17 @@
         }
         if (contactsRes.ok) {
           const contacts = await contactsRes.json();
+          circleContacts = Array.isArray(contacts) ? contacts : [];
           const diagCircle = document.getElementById('diag-circle-text');
-          if (diagCircle) diagCircle.innerText = contacts.length + ' Contacts Armed';
-          if (currentUser?.id) SafePulseCache.setJson('safepulse_cache_contacts_' + currentUser.id, contacts);
+          if (diagCircle) diagCircle.innerText = circleContacts.length + ' Contacts Armed';
+          if (currentUser?.id) {
+            SafePulseCache.setJson('safepulse_cache_contacts_' + currentUser.id, circleContacts);
+            SafePulseCache.markFresh('safepulse_cache_contacts_' + currentUser.id);
+          }
         }
+        // Silently pre-warm check-ins & history cache for 0ms tab switching
+        loadCheckIns(false).catch(() => {});
+        loadHistory(false).catch(() => {});
       } catch (e) {
         console.warn('Dashboard refresh using cached data:', e.message);
         const diagSrv = document.getElementById('diag-server-text');
@@ -3102,6 +3128,9 @@
       countdownVal = 3;
       document.getElementById('countdown-num').innerText = countdownVal;
       clearInterval(countdownInterval);
+      // Pre-warm server & battery while 3-2-1 ticks so launch is instantaneous
+      refreshLiveBattery();
+      fetchWithTimeout('/health', {}, 4000).catch(() => {});
 
       countdownInterval = setInterval(() => {
         countdownVal--;
@@ -3234,14 +3263,64 @@
       openWhatsAppUrl(target.url);
     }
 
+    function buildWhatsappTargetsList(rawList, trackingUrl) {
+      return rawList
+        .map(item => {
+          const digits = formatWhatsAppDigits(item.phone);
+          if (!digits) return null;
+          const text = item.message || buildGuardianSosMessage(item.name, item.relationship, trackingUrl);
+          return {
+            name: item.name,
+            relationship: item.relationship,
+            displayPhone: item.phone,
+            digits,
+            url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
+            opened: false
+          };
+        })
+        .filter(Boolean);
+    }
+
     async function activateEmergencyNow() {
       clearInterval(countdownInterval);
       document.getElementById('sos-trigger-modal').style.display = 'none';
-      await refreshLiveBattery();
 
+      // 1. ZERO-DELAY IMMEDIATE CONSOLE + WHATSAPP DISPATCH (0ms, no awaiting DB!)
+      const uid = currentUser?.id;
+      if ((!circleContacts || !circleContacts.length) && uid) {
+        circleContacts = SafePulseCache.getJson('safepulse_cache_contacts_' + uid) || [];
+      }
+
+      document.getElementById('active-emergency-view').style.display = 'flex';
+      initActiveEmergencyMap();
+      if (emergencyStreamTimer) clearInterval(emergencyStreamTimer);
+      emergencyStreamTimer = setInterval(streamLocationToBackend, 3000);
+      document.getElementById('active-coords').innerText = currentLat.toFixed(5) + ', ' + currentLng.toFixed(5);
+      updateBatteryUi();
+      document.getElementById('active-ping-time').innerText = 'Last ping: ' + new Date().toLocaleTimeString();
+
+      const immediateTrackingUrl = getPublicAppOrigin() + getGuardianTrackerPath();
+      const instantRawContacts = (circleContacts || []).map(c => ({
+        name: c.name || 'Guardian',
+        relationship: c.relationship || 'Relative',
+        phone: c.whatsappNumber || c.phone || '',
+        message: ''
+      }));
+      activeSosWhatsappTargets = buildWhatsappTargetsList(instantRawContacts, immediateTrackingUrl);
+
+      if (activeSosWhatsappTargets.length > 0) {
+        dispatchGuardianWhatsApp(0);
+        showToast('📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name);
+      } else {
+        renderActiveSosContactsUI();
+        shareWhatsAppSOS();
+        showToast('🚨 SOS Activated — Select Guardian in WhatsApp');
+      }
+
+      // 2. Single-round-trip background SOS DB persistence (does not delay WhatsApp!)
       try {
-        // 1. Trigger session
-        const trigRes = await fetch('/api/emergency/trigger', {
+        await refreshLiveBattery();
+        const sosRes = await fetchWithTimeout('/api/emergency/instant-sos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
           body: JSON.stringify({
@@ -3251,80 +3330,33 @@
             accuracy: currentAccuracy,
             batteryLevel: currentBattery
           })
-        });
-        const trigData = await trigRes.json();
-        currentSessionId = trigData.sessionId;
+        }, 12000);
 
-        // 2. Activate & prepare guardian WhatsApp messages
-        const actRes = await fetch('/api/emergency/activate', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            sessionId: currentSessionId,
-            latitude: currentLat,
-            longitude: currentLng,
-            batteryLevel: currentBattery
-          })
-        });
-        const actData = await actRes.json();
+        if (!sosRes.ok) return;
+        const sosData = await sosRes.json();
+        if (sosData.sessionId) {
+          currentSessionId = sosData.sessionId;
+          refreshGuardianLinks();
+          if (uid) SafePulseCache.invalidateFresh('safepulse_cache_history_' + uid);
 
-        // Update Guardian portal button
-        refreshGuardianLinks();
-
-        // Show Active Emergency Console
-        document.getElementById('active-emergency-view').style.display = 'flex';
-        initActiveEmergencyMap();
-        if (emergencyStreamTimer) clearInterval(emergencyStreamTimer);
-        emergencyStreamTimer = setInterval(streamLocationToBackend, 3000);
-
-        document.getElementById('active-coords').innerText = currentLat.toFixed(5) + ', ' + currentLng.toFixed(5);
-        updateBatteryUi();
-        document.getElementById('active-ping-time').innerText = 'Last ping: ' + new Date().toLocaleTimeString();
-
-        const trackingUrl = actData.trackingUrl || (getPublicAppOrigin() + getGuardianTrackerPath());
-        const rawList = (actData.notifications && actData.notifications.length > 0)
-          ? actData.notifications.map(n => ({
+          const sessionTrackingUrl = sosData.trackingUrl || (getPublicAppOrigin() + getGuardianTrackerPath());
+          if (sosData.notifications && sosData.notifications.length > 0) {
+            const openedPhones = new Set(activeSosWhatsappTargets.filter(t => t.opened).map(t => t.digits));
+            const serverRaw = sosData.notifications.map(n => ({
               name: n.recipientName || 'Guardian',
               relationship: n.relationship || 'Relative',
               phone: n.recipientWhatsapp || n.recipientPhone || '',
               message: n.whatsappMessage || ''
-            }))
-          : (circleContacts || []).map(c => ({
-              name: c.name || 'Guardian',
-              relationship: c.relationship || 'Relative',
-              phone: c.whatsappNumber || c.phone || '',
-              message: ''
             }));
-
-        activeSosWhatsappTargets = rawList
-          .map(item => {
-            const digits = formatWhatsAppDigits(item.phone);
-            if (!digits) return null;
-            const text = item.message || buildGuardianSosMessage(item.name, item.relationship, trackingUrl);
-            return {
-              name: item.name,
-              relationship: item.relationship,
-              displayPhone: item.phone,
-              digits,
-              url: `https://wa.me/${digits}?text=${encodeURIComponent(text)}`,
-              opened: false
-            };
-          })
-          .filter(Boolean);
-
-        if (activeSosWhatsappTargets.length > 0) {
-          dispatchGuardianWhatsApp(0);
-          showToast('📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name);
-        } else {
-          renderActiveSosContactsUI();
-          shareWhatsAppSOS();
-          showToast('🚨 SOS Activated — Select Guardian in WhatsApp');
+            activeSosWhatsappTargets = buildWhatsappTargetsList(serverRaw, sessionTrackingUrl).map(t => ({
+              ...t,
+              opened: openedPhones.has(t.digits)
+            }));
+            renderActiveSosContactsUI();
+          }
         }
-
       } catch (err) {
-        console.error('Emergency activation error', err);
-        document.getElementById('active-emergency-view').style.display = 'flex';
-        renderActiveSosContactsUI();
+        console.error('Background SOS DB sync error:', err);
       }
     }
 
@@ -3349,6 +3381,7 @@
             headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
             body: JSON.stringify({ sessionId: currentSessionId })
           });
+          if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_history_' + currentUser.id);
         }
       } catch (e) {
         console.error(e);
@@ -3530,16 +3563,23 @@
       `).join('');
     }
 
-    async function loadContacts() {
+    async function loadContacts(force = false) {
       const uid = currentUser?.id;
-      const cached = uid ? SafePulseCache.getJson('safepulse_cache_contacts_' + uid) : null;
-      if (cached) renderContactsList(cached);
+      const cacheKey = uid ? 'safepulse_cache_contacts_' + uid : null;
+      const cached = cacheKey ? SafePulseCache.getJson(cacheKey) : null;
+      if (cached) {
+        renderContactsList(cached);
+        if (!force && SafePulseCache.isFresh(cacheKey, 120000)) return;
+      }
       if (!authToken || authToken === 'cached_offline_session') return;
       try {
         const res = await fetchWithTimeout('/api/contacts', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
         if (!res.ok) return;
         const list = await res.json();
-        if (uid) SafePulseCache.setJson('safepulse_cache_contacts_' + uid, list);
+        if (cacheKey) {
+          SafePulseCache.setJson(cacheKey, list);
+          SafePulseCache.markFresh(cacheKey);
+        }
         renderContactsList(list);
       } catch (e) {
         console.warn('Contacts loaded from cache:', e.message);
@@ -3582,13 +3622,15 @@
         body: JSON.stringify({ name, phone, whatsappNumber, relationship: rel || 'Family', email, priority: 1 })
       });
       closeAddContactModal();
-      loadContacts();
+      if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_contacts_' + currentUser.id);
+      loadContacts(true);
       showToast('Guardian Added to Emergency Circle');
     }
     async function deleteContact(id) {
       if (confirm('Remove this guardian from emergency circle?')) {
         await fetch('/api/contacts/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + authToken } });
-        loadContacts();
+        if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_contacts_' + currentUser.id);
+        loadContacts(true);
         showToast('Guardian Removed');
       }
     }
@@ -3784,16 +3826,23 @@
       }
     }
 
-    async function loadCheckIns() {
+    async function loadCheckIns(force = false) {
       const uid = currentUser?.id;
-      const cached = uid ? SafePulseCache.getJson('safepulse_cache_checkins_' + uid) : null;
-      if (cached) renderCheckIns(cached);
+      const cacheKey = uid ? 'safepulse_cache_checkins_' + uid : null;
+      const cached = cacheKey ? SafePulseCache.getJson(cacheKey) : null;
+      if (cached) {
+        renderCheckIns(cached);
+        if (!force && SafePulseCache.isFresh(cacheKey, 120000)) return;
+      }
       if (!authToken || authToken === 'cached_offline_session') return;
       try {
         const res = await fetchWithTimeout('/api/checkins', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
         if (!res.ok) return;
         const list = await res.json();
-        if (uid) SafePulseCache.setJson('safepulse_cache_checkins_' + uid, list);
+        if (cacheKey) {
+          SafePulseCache.setJson(cacheKey, list);
+          SafePulseCache.markFresh(cacheKey);
+        }
         renderCheckIns(list);
       } catch (e) {
         console.warn('Checkins loaded from cache:', e.message);
@@ -3873,7 +3922,8 @@
         });
         const data = await res.json().catch(() => ({}));
         closeAddCheckInModal();
-        await loadCheckIns();
+        if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_checkins_' + currentUser.id);
+        await loadCheckIns(true);
         prepareCommuteBroadcast(data.notifications, 'STARTED', title, expected, data.trackingUrl);
         showToast(`⏱️ Commute Started (${mins}m) • All Circle Contacts Notified`);
       } catch (e) {
@@ -3891,7 +3941,8 @@
         });
         const data = await res.json().catch(() => ({}));
         showToast('✅ Safe Arrival Confirmed • Circle Notified');
-        await loadCheckIns();
+        if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_checkins_' + currentUser.id);
+        await loadCheckIns(true);
         prepareCommuteBroadcast(data.notifications, 'COMPLETED', title, new Date().toISOString(), data.trackingUrl);
       } catch (e) {
         showToast('Failed to confirm safe arrival');
@@ -3907,7 +3958,8 @@
         });
         const data = await res.json().catch(() => ({}));
         showToast('Commute Closed • All Circle Contacts Notified');
-        await loadCheckIns();
+        if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_checkins_' + currentUser.id);
+        await loadCheckIns(true);
         prepareCommuteBroadcast(data.notifications, 'CANCELLED', title, new Date().toISOString(), data.trackingUrl);
       } catch (e) {
         showToast('Failed to close commute');
@@ -3931,16 +3983,23 @@
       `).join('');
     }
 
-    async function loadHistory() {
+    async function loadHistory(force = false) {
       const uid = currentUser?.id;
-      const cached = uid ? SafePulseCache.getJson('safepulse_cache_history_' + uid) : null;
-      if (cached) renderHistory(cached);
+      const cacheKey = uid ? 'safepulse_cache_history_' + uid : null;
+      const cached = cacheKey ? SafePulseCache.getJson(cacheKey) : null;
+      if (cached) {
+        renderHistory(cached);
+        if (!force && SafePulseCache.isFresh(cacheKey, 120000)) return;
+      }
       if (!authToken || authToken === 'cached_offline_session') return;
       try {
         const res = await fetchWithTimeout('/api/emergency/history', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);
         if (!res.ok) return;
         const list = await res.json();
-        if (uid) SafePulseCache.setJson('safepulse_cache_history_' + uid, list);
+        if (cacheKey) {
+          SafePulseCache.setJson(cacheKey, list);
+          SafePulseCache.markFresh(cacheKey);
+        }
         renderHistory(list);
       } catch (e) {}
     }
@@ -3985,14 +4044,16 @@
       toggleProfileEditMode(false);
     }
 
-    async function loadProfile() {
+    async function loadProfile(force = false) {
       toggleProfileEditMode(false);
       const uid = currentUser?.id;
+      const cacheKey = uid ? 'safepulse_cache_profile_' + uid : null;
       if (currentProfile) renderProfileForm(currentProfile);
-      else if (uid) {
-        const cached = SafePulseCache.getJson('safepulse_cache_profile_' + uid);
+      else if (cacheKey) {
+        const cached = SafePulseCache.getJson(cacheKey);
         if (cached) renderProfileForm(cached);
       }
+      if (!force && cacheKey && SafePulseCache.isFresh(cacheKey, 120000)) return;
       if (!authToken || authToken === 'cached_offline_session') return;
       try {
         const res = await fetchWithTimeout('/api/profile', { headers: { Authorization: 'Bearer ' + authToken } }, 6000);

@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { CheckInStatus, NotificationChannel, NotificationStatus } from '@prisma/client';
 import { AuthRequest } from '../middleware/auth';
 import prisma from '../lib/prisma';
+import { checkinsCache, contactsCache, profileCache } from '../lib/cache';
 
 function getPublicBaseUrl(req?: Request): string {
   if (process.env.PUBLIC_URL) return process.env.PUBLIC_URL.replace(/\/+$/, '');
@@ -65,17 +66,25 @@ async function notifyCircleForCommute(
   eventType: 'STARTED' | 'COMPLETED' | 'CANCELLED'
 ) {
   try {
-    const [user, contacts] = await Promise.all([
-      prisma.user.findUnique({ where: { id: userId }, include: { profile: true } }),
-      prisma.emergencyContact.findMany({ where: { userId }, orderBy: { priority: 'asc' } }),
+    let cachedProf = profileCache.get(userId);
+    let cachedContacts = contactsCache.get(userId);
+
+    const [userFromDb, contactsFromDb] = await Promise.all([
+      cachedProf ? Promise.resolve(null) : prisma.user.findUnique({ where: { id: userId }, include: { profile: true } }),
+      cachedContacts ? Promise.resolve(null) : prisma.emergencyContact.findMany({ where: { userId }, orderBy: { priority: 'asc' } }),
     ]);
 
-    const userName = user?.profile?.fullName || user?.email || 'SafePulse Member';
+    const userName = cachedProf?.fullName || userFromDb?.profile?.fullName || userFromDb?.email || 'SafePulse Member';
+    const contacts = cachedContacts || contactsFromDb || [];
+    if (!cachedContacts && contactsFromDb) contactsCache.set(userId, contactsFromDb);
+
     const trackingUrl = `${getPublicBaseUrl(req)}/track/live-${userId}`;
-    const notifications = [];
+    const now = new Date();
+    const batchRows: any[] = [];
+    const notifications: any[] = [];
 
     for (const contact of contacts) {
-      const channel = contact.notificationPreference || NotificationChannel.SMS;
+      const channel = (contact.notificationPreference || NotificationChannel.SMS) as NotificationChannel;
       const recipientWhatsapp = contact.whatsappNumber || contact.phone;
       const message = buildCommuteWhatsAppMessage({
         eventType,
@@ -87,26 +96,31 @@ async function notifyCircleForCommute(
         trackingUrl,
       });
 
-      const notification = await prisma.notification.create({
-        data: {
-          userId,
-          recipientContactId: contact.id,
-          channel: channel as NotificationChannel,
-          status: NotificationStatus.SENT,
-          message,
-          sentAt: new Date(),
-        },
+      batchRows.push({
+        userId,
+        recipientContactId: contact.id,
+        channel,
+        status: NotificationStatus.SENT,
+        message,
+        sentAt: now,
       });
 
-      console.log(`📡 [COMMUTE ${eventType}] Notified ${contact.name} (${recipientWhatsapp})`);
       notifications.push({
-        ...notification,
+        recipientContactId: contact.id,
+        channel,
+        status: NotificationStatus.SENT,
+        message,
+        sentAt: now,
         recipientName: contact.name,
         recipientPhone: contact.phone,
         recipientWhatsapp,
         relationship: contact.relationship,
         whatsappMessage: message,
       });
+    }
+
+    if (batchRows.length > 0) {
+      await prisma.notification.createMany({ data: batchRows });
     }
 
     return { notifications, trackingUrl };
@@ -146,6 +160,7 @@ export const createCheckIn = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    checkinsCache.invalidate(req.user.id);
     const { notifications, trackingUrl } = await notifyCircleForCommute(req, req.user.id, checkIn, 'STARTED');
 
     res.status(201).json({
@@ -166,11 +181,19 @@ export const getCheckIns = async (req: AuthRequest, res: Response) => {
       return res.status(401).json({ message: 'Unauthorized' });
     }
 
+    const cached = checkinsCache.get(req.user.id);
+    if (cached) {
+      res.setHeader('X-Cache', 'HIT');
+      return res.json(cached);
+    }
+
     const checkIns = await prisma.checkIn.findMany({
       where: { userId: req.user.id },
       orderBy: [{ status: 'asc' }, { expectedArrival: 'asc' }],
     });
 
+    checkinsCache.set(req.user.id, checkIns);
+    res.setHeader('X-Cache', 'MISS');
     res.json(checkIns);
   } catch (error) {
     console.error('Get check-ins error:', error);
@@ -199,6 +222,7 @@ export const completeCheckIn = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    checkinsCache.invalidate(req.user.id);
     const { notifications, trackingUrl } = await notifyCircleForCommute(req, req.user.id, updatedCheckIn, 'COMPLETED');
 
     res.json({
@@ -234,6 +258,7 @@ export const cancelCheckIn = async (req: AuthRequest, res: Response) => {
       },
     });
 
+    checkinsCache.invalidate(req.user.id);
     const { notifications, trackingUrl } = await notifyCircleForCommute(req, req.user.id, updatedCheckIn, 'CANCELLED');
 
     res.json({
@@ -263,6 +288,7 @@ export const deleteCheckIn = async (req: AuthRequest, res: Response) => {
     }
 
     await prisma.checkIn.delete({ where: { id } });
+    checkinsCache.invalidate(req.user.id);
 
     res.json({ message: 'Check-in deleted successfully' });
   } catch (error) {
