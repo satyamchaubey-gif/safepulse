@@ -89,30 +89,30 @@ app.get('/track/:sessionId', (req, res) => {
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     @font-face {
-      font-family: 'Plus Jakarta Sans';
+      font-family: 'Roboto';
       font-style: normal;
-      font-weight: 200 800;
+      font-weight: 400 700;
       font-display: swap;
-      src: url('/fonts/PlusJakartaSans-Variable.woff2') format('woff2');
+      src: url('/fonts/Roboto-Variable.woff2') format('woff2');
     }
     :root {
       color-scheme: dark;
-      --bg-base: #050806;
-      --bg-panel: #0B120E;
-      --bg-card: #101A14;
-      --border-green: rgba(34, 197, 94, 0.22);
+      --bg-base: #0B0D0E;
+      --bg-panel: #111417;
+      --bg-card: #14171A;
+      --border-green: rgba(255, 255, 255, 0.09);
       --accent-green: #22C55E;
       --accent-green-text: #4ADE80;
       --accent-danger: #EF4444;
-      --text-primary: #F0FDF4;
+      --text-primary: #F3F4F6;
       --text-secondary: #9CA3AF;
     }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important; -webkit-font-smoothing: antialiased; }
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; -webkit-font-smoothing: antialiased; }
     body { background: var(--bg-base); color: var(--text-primary); min-height: 100vh; display: flex; flex-direction: column; }
 
     .emergency-banner {
-      background: linear-gradient(90deg, #064E3B, #022C22);
-      border-bottom: 1px solid rgba(34, 197, 94, 0.35);
+      background: #14171A;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
       padding: 14px 22px;
       display: flex;
       justify-content: space-between;
@@ -311,37 +311,37 @@ app.get('/track/:sessionId', (req, res) => {
         </div>
       </div>
 
-      <div class="card" id="police-station-card" style="border-color: rgba(59, 130, 246, 0.35); background: #0B141A;">
+      <div class="card" id="police-station-card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-          <span style="font-size: 12px; font-weight: 800; color: #93C5FD; letter-spacing: 0.4px;">🚓 NEAREST POLICE STATION</span>
-          <span id="police-dist-badge" style="font-size: 11px; font-weight: 700; color: #4ADE80;">Locating...</span>
+          <span style="font-size: 12px; font-weight: 700; color: #E5E7EB;">Nearby Police Station</span>
+          <span id="police-dist-badge" style="font-size: 11px; font-weight: 600; color: #4ADE80;">Locating...</span>
         </div>
         <div id="police-station-body" style="font-size: 13px; color: var(--text-secondary); line-height: 1.45;">
-          Scanning nearest police station for this region...
+          Finding nearest police station for this location...
         </div>
       </div>
 
       <div class="actions">
         <button id="follow-toggle-btn" class="btn btn-follow" onclick="toggleAutoFollow()">
-          🎯 Auto-Follow Live Pin: ON
+          Auto-Follow Pin: ON
         </button>
         <a id="call-victim-btn" href="#" class="btn btn-call">
-          📞 Call Member Immediately
+          Call Member
         </a>
         <a id="whatsapp-victim-btn" href="#" target="_blank" class="btn" style="background:#25D366; color:#031208;">
-          💬 WhatsApp Message Member
+          Message on WhatsApp
         </a>
         <a href="tel:112" class="btn btn-police">
-          🚔 Call Police (112 / 1091)
+          Call Police (112)
         </a>
         <a id="gmaps-btn" href="#" target="_blank" class="btn btn-maps">
-          🧭 Navigate via Google Maps
+          Open in Google Maps
         </a>
       </div>
 
       <div class="card">
-        <div style="font-size: 13px; font-weight: 700; color: #BBF7D0; margin-bottom: 8px;">
-          📡 Emergency Notifications Dispatched
+        <div style="font-size: 13px; font-weight: 700; color: #E5E7EB; margin-bottom: 8px;">
+          Alert Log
         </div>
         <div id="notifications-list">
           <div style="font-size: 13px; color: var(--text-secondary);">Fetching alert logs...</div>
@@ -367,8 +367,8 @@ app.get('/track/:sessionId', (req, res) => {
     function toggleAutoFollow() {
       autoFollow = !autoFollow;
       document.getElementById('follow-toggle-btn').innerText = autoFollow
-        ? '🎯 Auto-Follow Live Pin: ON'
-        : '🗺️ Free Pan Mode (Click to Re-Center)';
+        ? 'Auto-Follow Pin: ON'
+        : 'Free Pan Mode (Tap to Re-Center)';
       if (autoFollow && marker && map) {
         map.panTo(marker.getLatLng());
       }
@@ -530,13 +530,13 @@ app.get('/track/:sessionId', (req, res) => {
             policeBodyEl.innerHTML =
               '<div style="font-size:15px;font-weight:800;color:#FFF;margin-bottom:3px;">' + st.name + '</div>' +
               '<div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;">' + (st.address || 'Police Station in current region') + '</div>' +
-              '<div style="background:rgba(15,23,42,0.7);border:1px solid rgba(59,130,246,0.25);border-radius:10px;padding:8px 10px;margin-bottom:9px;">' +
-                '<div style="font-size:10px;color:#93C5FD;font-weight:700;">' + phoneNote + '</div>' +
-                '<div style="font-size:14px;font-weight:800;color:#4ADE80;margin-top:2px;">📞 ' + phoneDisplay + '</div>' +
+              '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px 10px;margin-bottom:9px;">' +
+                '<div style="font-size:10px;color:#9CA3AF;font-weight:500;">' + phoneNote + '</div>' +
+                '<div style="font-size:14px;font-weight:700;color:#4ADE80;margin-top:2px;">' + phoneDisplay + '</div>' +
               '</div>' +
               '<div style="display:flex;gap:8px;">' +
-                '<a href="' + callHref + '" class="btn btn-police" style="flex:1;padding:9px 10px;font-size:12px;">📞 Call Station</a>' +
-                '<a href="' + st.mapsUrl + '" target="_blank" class="btn btn-follow" style="flex:1;padding:9px 10px;font-size:12px;">🗺️ Station Map</a>' +
+                '<a href="' + callHref + '" class="btn btn-police" style="flex:1;padding:9px 10px;font-size:12px;">Call Station</a>' +
+                '<a href="' + st.mapsUrl + '" target="_blank" class="btn btn-follow" style="flex:1;padding:9px 10px;font-size:12px;">Station Map</a>' +
               '</div>';
           } else {
             policeBadgeEl.innerText = '112 ERSS';

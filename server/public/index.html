@@ -10,39 +10,39 @@
   <link rel="apple-touch-icon" href="/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#060A07">
+  <meta name="theme-color" content="#0B0D0E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 
   <style>
     @font-face {
-      font-family: 'Plus Jakarta Sans';
+      font-family: 'Roboto';
       font-style: normal;
-      font-weight: 200 800;
+      font-weight: 400 700;
       font-display: swap;
-      src: url('/fonts/PlusJakartaSans-Variable.woff2') format('woff2');
+      src: url('/fonts/Roboto-Variable.woff2') format('woff2');
     }
 
     :root {
       color-scheme: dark;
-      --bg-base: #060A07;
-      --bg-surface: #0B120D;
-      --bg-surface-elevated: #121E16;
-      --bg-card: rgba(13, 22, 16, 0.88);
-      --border-subtle: rgba(34, 197, 94, 0.16);
+      --bg-base: #0B0D0E;
+      --bg-surface: #131618;
+      --bg-surface-elevated: #1B1F23;
+      --bg-card: #14171A;
+      --border-subtle: rgba(255, 255, 255, 0.08);
       --border-neutral: rgba(255, 255, 255, 0.08);
       --border-focus: #22C55E;
-      --text-primary: #F2FDF5;
+      --text-primary: #F3F4F6;
       --text-secondary: #9CA3AF;
       --text-muted: #6B7280;
       --accent-danger: #EF4444;
-      --accent-danger-glow: rgba(239, 68, 68, 0.35);
+      --accent-danger-glow: rgba(239, 68, 68, 0.25);
       --accent-success: #22C55E;
       --accent-success-light: #4ADE80;
-      --accent-success-glow: rgba(34, 197, 94, 0.28);
+      --accent-success-glow: rgba(34, 197, 94, 0.2);
       --accent-whatsapp: #25D366;
       --accent-primary: #22C55E;
       --accent-primary-soft: #4ADE80;
@@ -55,26 +55,23 @@
       margin: 0;
       padding: 0;
       -webkit-tap-highlight-color: transparent;
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+      font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
 
     html, body, button, input, select, textarea {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
     }
 
     body {
-      background: #020403;
+      background: #08090A;
       color: var(--text-primary);
       min-height: 100vh;
       display: flex;
       justify-content: center;
       align-items: center;
       overflow-x: hidden;
-      background-image:
-        radial-gradient(circle at 50% 10%, rgba(34, 197, 94, 0.12) 0%, transparent 50%),
-        radial-gradient(circle at 80% 85%, rgba(16, 185, 129, 0.08) 0%, transparent 45%);
     }
 
     /* Desktop Viewport Wrapper */
@@ -88,8 +85,8 @@
       flex-direction: column;
       position: relative;
       overflow: hidden;
-      box-shadow: 0 30px 80px rgba(0, 0, 0, 0.92), 0 0 0 1px rgba(34, 197, 94, 0.2), 0 0 0 12px #0B110D;
-      border-radius: 46px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      border-radius: 32px;
     }
 
     @media (max-width: 480px) {
@@ -109,14 +106,13 @@
       position: fixed;
       top: 24px;
       left: 28px;
-      background: rgba(11, 18, 13, 0.96);
-      backdrop-filter: blur(20px);
-      border: 1px solid rgba(34, 197, 94, 0.26);
-      border-radius: 20px;
-      padding: 20px;
-      max-width: 320px;
+      background: #14171A;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 16px;
+      padding: 18px;
+      max-width: 300px;
       z-index: 1000;
-      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
     }
     .desktop-banner-title {
       font-size: 15px;
@@ -199,15 +195,15 @@
       bottom: 0;
       left: 0;
       right: 0;
-      height: 76px;
-      background: rgba(10, 17, 12, 0.94);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-top: 1px solid rgba(34, 197, 94, 0.18);
+      height: 74px;
+      background: rgba(15, 18, 20, 0.97);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
       display: flex;
       justify-content: space-around;
       align-items: center;
-      padding-bottom: 14px;
+      padding-bottom: 12px;
       z-index: 100;
     }
     .tab-item {
@@ -243,15 +239,14 @@
     /* Cards & Components */
     .card {
       background: var(--bg-card);
-      backdrop-filter: blur(12px);
       border: 1px solid var(--border-subtle);
-      border-radius: 20px;
+      border-radius: 16px;
       padding: 16px;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
       transition: border-color 0.2s;
     }
     .card:hover {
-      border-color: rgba(34, 197, 94, 0.34);
+      border-color: rgba(255, 255, 255, 0.14);
     }
 
     .badge {
@@ -340,12 +335,12 @@
 
     /* SOS Hero Pulse Button */
     .sos-hero-card {
-      background: radial-gradient(circle at 50% 40%, rgba(239, 68, 68, 0.13) 0%, rgba(11, 18, 13, 0.92) 72%);
-      border: 1px solid rgba(239, 68, 68, 0.28);
-      border-radius: 28px;
-      padding: 22px 18px;
+      background: var(--bg-card);
+      border: 1px solid rgba(239, 68, 68, 0.22);
+      border-radius: 18px;
+      padding: 20px 18px;
       text-align: center;
-      margin-bottom: 18px;
+      margin-bottom: 14px;
       position: relative;
       overflow: hidden;
     }
@@ -518,9 +513,9 @@
     }
     .input-box {
       width: 100%;
-      background: rgba(5, 9, 6, 0.8);
-      border: 1px solid rgba(34, 197, 94, 0.22);
-      border-radius: 12px;
+      background: #181C20;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
       padding: 11px 14px;
       color: #FFF;
       font-size: 14px;
@@ -530,43 +525,43 @@
     }
     .input-box:focus {
       border-color: var(--accent-primary);
-      background: rgba(5, 9, 6, 0.98);
+      background: #1E2328;
     }
     .input-box:disabled {
       opacity: 1;
       color: var(--text-primary);
-      background: rgba(5, 9, 6, 0.42);
-      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.06);
       cursor: default;
     }
     .phone-input-wrap {
       display: flex;
       align-items: stretch;
       width: 100%;
-      background: rgba(5, 9, 6, 0.8);
-      border: 1px solid rgba(34, 197, 94, 0.22);
-      border-radius: 12px;
+      background: #181C20;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 10px;
       overflow: hidden;
       transition: border-color 0.2s, background 0.2s;
     }
     .phone-input-wrap:focus-within {
       border-color: var(--accent-primary);
-      background: rgba(5, 9, 6, 0.98);
+      background: #1E2328;
     }
     .phone-input-wrap.whatsapp-accent {
-      border-color: rgba(37, 211, 102, 0.4);
+      border-color: rgba(255, 255, 255, 0.14);
     }
     .phone-input-wrap:has(input:disabled) {
-      background: rgba(5, 9, 6, 0.42);
-      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.03);
+      border-color: rgba(255, 255, 255, 0.06);
     }
     .phone-cc-select {
-      background: rgba(34, 197, 94, 0.1);
+      background: rgba(255, 255, 255, 0.04);
       border: none;
-      border-right: 1px solid rgba(34, 197, 94, 0.22);
-      color: var(--accent-success-light);
+      border-right: 1px solid rgba(255, 255, 255, 0.1);
+      color: #E5E7EB;
       font-size: 13px;
-      font-weight: 700;
+      font-weight: 500;
       font-family: inherit;
       padding: 11px 6px 11px 10px;
       outline: none;
@@ -852,29 +847,28 @@
 </head>
 <body>
 
-  <!-- Presentation Helper Banner for Desktop / Projector -->
+  <!-- Desktop Side Preview Card -->
   <div class="desktop-banner">
     <div class="desktop-banner-title">
-      <img src="/shield-icon.png" alt="SafePulse Logo" style="width:24px; height:24px; border-radius:6px; object-fit:cover;">
-      SafePulse Guardian Network
-      <span class="desktop-banner-tag">LIVE</span>
+      <img src="/shield-icon.png" alt="SafePulse" style="width:24px; height:24px; border-radius:6px; object-fit:cover;">
+      SafePulse
     </div>
-    <p>Women's Personal Safety & Emergency Response Platform with WhatsApp Blast & Live Telemetry.</p>
-    
+    <p>Personal safety and emergency location sharing for Android &amp; web.</p>
+
     <div style="margin-top: 14px;">
       <a href="/track/demo" id="guardian-portal-btn" target="_blank" class="btn btn-safe" style="padding: 10px 14px; font-size: 13px;">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m10 15 5-3-5-3v6z"/></svg>
-        Open Live Guardian Map
+        Open Guardian Map
       </a>
     </div>
 
     <div style="margin-top: 14px; display: flex; align-items: center; gap: 12px;">
       <div class="qr-container">
-        <img id="desktop-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=http://192.168.1.35:3001" alt="Scan to test on mobile phone">
+        <img id="desktop-qr-img" src="https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=http://192.168.1.35:3001" alt="Scan to open on phone">
       </div>
       <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.4;">
-        <b style="color:#FFF;">Scan on Mobile Phone</b><br>
-        Open camera to test live on iOS Safari or Android Chrome<br>
+        <b style="color:#FFF;">Open on Phone</b><br>
+        Scan QR with your mobile camera<br>
         <span id="desktop-qr-url" style="color:var(--accent-success-light); font-variant-numeric: tabular-nums; font-size: 10px;">http://192.168.1.35:3001</span>
       </div>
     </div>
@@ -901,7 +895,7 @@
       <!-- Tab Switcher: Sign In vs Register -->
       <div class="auth-tab-switch">
         <button class="auth-tab-btn active" id="btn-tab-signin" onclick="switchAuthTab('signin')">Sign In</button>
-        <button class="auth-tab-btn" id="btn-tab-register" onclick="switchAuthTab('register')">Register Profile</button>
+        <button class="auth-tab-btn" id="btn-tab-register" onclick="switchAuthTab('register')">Create Account</button>
       </div>
 
       <!-- Auth Error Banner -->
@@ -910,8 +904,8 @@
       <!-- FORM A: SIGN IN -->
       <div id="auth-signin-form">
         <div class="input-group">
-          <label class="input-label">Gmail / Email / Phone</label>
-          <input type="text" id="signin-identifier" class="input-box" placeholder="priya@safepulse.org or +919876543210" value="priya@safepulse.org">
+          <label class="input-label">Email or Phone</label>
+          <input type="text" id="signin-identifier" class="input-box" placeholder="name@gmail.com or +919876543210" value="priya@safepulse.org">
         </div>
         <div class="input-group">
           <label class="input-label">Password</label>
@@ -919,8 +913,8 @@
         </div>
 
         <button class="btn btn-emergency" onclick="handleManualSignIn()" style="margin-top: 8px;">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>
-          Authorize & Enter SafePulse
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></svg>
+          Sign In
         </button>
       </div>
 
@@ -1008,18 +1002,18 @@
 
         <div style="margin-top: 12px;">
           <button class="btn btn-safe" onclick="handleManualRegister()" style="padding: 12px; font-size: 14px; width: 100%;">
-            Register Profile
+            Create Account
           </button>
         </div>
       </div>
 
       <!-- FORM C: 6-DIGIT EMAIL OTP VERIFICATION -->
-      <div id="auth-verify-form" style="display: none; background: rgba(11, 18, 13, 0.92); border: 1px solid rgba(34, 197, 94, 0.28); border-radius: 18px; padding: 18px; margin-top: 6px;">
+      <div id="auth-verify-form" style="display: none; background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 16px; padding: 18px; margin-top: 6px;">
         <div style="text-align: center; margin-bottom: 14px;">
-          <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:5px 11px; border-radius:9999px; margin-bottom:10px;">
-            ✉️ Email Verification Required
+          <div style="display:inline-flex; align-items:center; gap:6px; background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.28); color:var(--accent-success-light); font-size:11px; font-weight:600; padding:4px 10px; border-radius:9999px; margin-bottom:10px;">
+            Email Verification
           </div>
-          <h3 style="font-size: 18px; font-weight: 800; color: #FFFFFF; margin-bottom: 6px;">Enter 6-Digit OTP</h3>
+          <h3 style="font-size: 18px; font-weight: 700; color: #FFFFFF; margin-bottom: 6px;">Enter 6-Digit Code</h3>
           <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">
             We sent a verification code to<br>
             <strong id="verify-target-email" style="color: var(--accent-success-light);">user@gmail.com</strong>
@@ -1027,26 +1021,26 @@
         </div>
 
         <div class="input-group" style="margin-bottom: 14px;">
-          <input type="text" id="verify-otp-input" class="input-box" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="text-align: center; font-size: 24px; font-weight: 800; letter-spacing: 8px; font-variant-numeric: tabular-nums; padding: 14px 12px;">
+          <input type="text" id="verify-otp-input" class="input-box" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="text-align: center; font-size: 24px; font-weight: 700; letter-spacing: 8px; font-variant-numeric: tabular-nums; padding: 14px 12px;">
         </div>
 
         <button type="button" class="btn btn-primary" onclick="handleVerifyEmailOtp()" style="padding: 12px; font-size: 14px; width: 100%;">
-          Verify & Enter SafePulse
+          Verify &amp; Continue
         </button>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px;">
-          <button type="button" id="btn-resend-otp" onclick="handleResendOtp()" style="background: none; border: none; color: var(--accent-success-light); font-size: 12px; font-weight: 700; cursor: pointer; padding: 4px 0;">
+          <button type="button" id="btn-resend-otp" onclick="handleResendOtp()" style="background: none; border: none; color: var(--accent-success-light); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 0;">
             Resend Code
           </button>
-          <button type="button" onclick="cancelVerifyEmailMode()" style="background: none; border: none; color: var(--text-secondary); font-size: 12px; font-weight: 600; cursor: pointer; padding: 4px 0;">
-            ← Back to Sign In
+          <button type="button" onclick="cancelVerifyEmailMode()" style="background: none; border: none; color: var(--text-secondary); font-size: 12px; font-weight: 500; cursor: pointer; padding: 4px 0;">
+            Back to Sign In
           </button>
         </div>
       </div>
 
-      <div style="text-align: center; margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--border-subtle);">
+      <div style="text-align: center; margin-top: 22px; padding-top: 12px; border-top: 1px solid var(--border-subtle);">
         <p style="font-size: 11px; color: var(--text-muted);">
-          Protected by End-to-End Encryption & PostgreSQL Audit Trail
+          Your safety details are encrypted and stored privately
         </p>
       </div>
     </div>
@@ -1063,19 +1057,19 @@
         <!-- TAB 1: SAFEPULSE DASHBOARD -->
         <div id="tab-home" class="tab-pane">
           
-          <!-- Top Header with Protected Identity & Quick Switch Account -->
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 16px;">
+          <!-- Top Header -->
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 14px;">
             <div>
-              <h1 style="font-size: 22px; font-weight: 800; letter-spacing: -0.5px;" id="welcome-text">
+              <h1 style="font-size: 21px; font-weight: 700; letter-spacing: -0.2px;" id="welcome-text">
                 Stay Safe, Priya
               </h1>
             </div>
             <div style="display:flex; align-items:center; gap: 8px;">
-              <button type="button" onclick="signOut()" title="Switch Account / Sign Out" class="header-action-btn">
+              <button type="button" onclick="signOut()" title="Sign Out" class="header-action-btn">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/></svg>
                 Sign Out
               </button>
-              <div onclick="switchTab('profile')" class="ig-avatar-ring" style="width: 42px; height: 42px; padding: 2px;" title="Safety Profile">
+              <div onclick="switchTab('profile')" class="ig-avatar-ring" style="width: 40px; height: 40px; padding: 2px;" title="Profile">
                 <div class="ig-avatar-inner" id="header-avatar-btn" style="font-size:15px; border-width:2px;">
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
                 </div>
@@ -1083,13 +1077,10 @@
             </div>
           </div>
 
-          <!-- Giant SOS Panic Button Hero -->
+          <!-- Emergency SOS Card -->
           <div class="sos-hero-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-              <span style="font-size: 11px; font-weight: 800; color: var(--accent-danger); letter-spacing: 1px; text-transform: uppercase;">
-                RAPID EMERGENCY DISPATCH
-              </span>
-              <span class="badge badge-red">1-TAP SOS</span>
+            <div style="font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 4px;">
+              Emergency SOS
             </div>
 
             <div class="sos-outer-ring">
@@ -1099,131 +1090,130 @@
                   <path d="M12 8v4M12 16h.01"/>
                 </svg>
                 <span class="sos-btn-label">SOS</span>
-                <span class="sos-btn-sub">PRESS TO DISPATCH</span>
+                <span class="sos-btn-sub">TAP TO ALERT</span>
               </button>
             </div>
 
-            <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.5; max-width: 320px; margin: 0 auto;">
-              Broadcasts live GPS coordinates, battery level & Google Maps link to Parents via SMS, Push & <b>WhatsApp</b>.
+            <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.45; max-width: 310px; margin: 0 auto;">
+              Sends your live location, battery status, and nearby police details to your emergency contacts.
             </p>
           </div>
 
-          <!-- Live Interactive GPS Radar Telemetry Map (Inside App) -->
-          <div class="card" style="padding: 12px; margin-bottom: 16px; border-color: rgba(34, 197, 94, 0.35);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px; padding: 0 4px;">
+          <!-- Live Location Card -->
+          <div class="card" style="padding: 12px; margin-bottom: 12px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px; padding: 0 2px;">
               <div style="display:flex; align-items:center; gap: 8px;">
-                <div style="width: 8px; height: 8px; border-radius: 50%; background: #22C55E; box-shadow: 0 0 10px #22C55E;"></div>
-                <b style="font-size: 13px; color: #FFF;">Live GPS Radar Telemetry</b>
+                <div style="width: 8px; height: 8px; border-radius: 50%; background: #22C55E;"></div>
+                <b style="font-size: 14px; font-weight: 600; color: #FFF;">Live Location</b>
               </div>
             </div>
 
-            <div id="gps-context-notice" style="display:none; font-size:11px; background:rgba(245,158,11,0.12); border:1px solid rgba(245,158,11,0.35); color:#FCD34D; border-radius:10px; padding:7px 10px; margin-bottom:8px; line-height:1.35;">
-              ⚠️ Browser blocked auto-GPS on plain HTTP LAN. Tap anywhere on the map or use <b>Simulate Walk</b> (or open via HTTPS / Android APK for hardware GPS).
+            <div id="gps-context-notice" style="display:none; font-size:11px; background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3); color:#FCD34D; border-radius:10px; padding:7px 10px; margin-bottom:8px; line-height:1.35;">
+              GPS requires HTTPS or Android app. Tap anywhere on the map to update location.
             </div>
 
             <!-- Leaflet Interactive Map -->
-            <div id="app-live-map" style="width: 100%; height: 200px; border-radius: 14px; overflow: hidden; background: #050806; border: 1px solid rgba(34, 197, 94, 0.25); position: relative; z-index: 10;"></div>
+            <div id="app-live-map" style="width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: #0B0D0E; border: 1px solid var(--border-subtle); position: relative; z-index: 10;"></div>
 
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top: 10px; padding: 0 2px; gap: 8px; flex-wrap: wrap;">
               <div>
-                <div style="font-size: 11px; color: var(--text-muted);">Current Location:</div>
-                <div style="font-size: 12px; font-weight: 700; color: #FFF; font-variant-numeric: tabular-nums;" id="app-map-coords-text">
+                <div style="font-size: 11px; color: var(--text-muted);">Coordinates</div>
+                <div style="font-size: 12px; font-weight: 500; color: #E5E7EB; font-variant-numeric: tabular-nums;" id="app-map-coords-text">
                   28.54500, 77.19260
                 </div>
               </div>
               <div style="display:flex; gap: 6px;">
                 <button class="btn btn-secondary" onclick="locateUserRealGPS()" style="width: auto; padding: 7px 10px; font-size: 11px;">
-                  🎯 Exact GPS
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></svg>
+                  Locate Me
                 </button>
-                <button class="btn btn-secondary" id="sim-trace-btn" onclick="toggleWalkingSimulation()" style="width: auto; padding: 7px 10px; font-size: 11px; border-color: rgba(34, 197, 94, 0.45); color: var(--accent-success-light);">
-                  🚶 Simulate Walk
+                <button class="btn btn-secondary" id="sim-trace-btn" onclick="toggleWalkingSimulation()" style="width: auto; padding: 7px 10px; font-size: 11px;">
+                  Test Walk
                 </button>
               </div>
             </div>
 
             <div style="margin-top: 10px;">
-              <a href="/track/demo" id="app-guardian-map-link" target="_blank" class="btn btn-secondary" style="padding: 9px 12px; font-size: 12px; border-color: rgba(34, 197, 94, 0.3); color: var(--accent-success-light);">
-                📡 Open Live Guardian Tracking Map
+              <a href="/track/demo" id="app-guardian-map-link" target="_blank" class="btn btn-secondary" style="padding: 9px 12px; font-size: 12px; color: var(--accent-success-light);">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21"/><line x1="9" x2="9" y1="3" y2="18"/><line x1="15" x2="15" y1="6" y2="21"/></svg>
+                Open Live Map
               </a>
             </div>
           </div>
 
-          <!-- Nearest Region Police Station Card (User + Circle Shared) -->
-          <div class="card" id="home-police-card" style="border-color: rgba(59, 130, 246, 0.28); background: rgba(11, 18, 26, 0.86);">
+          <!-- Nearby Police Station Card -->
+          <div class="card" id="home-police-card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-              <span style="font-size: 12px; font-weight: 800; color: #93C5FD; letter-spacing: 0.3px;">
-                🚓 Nearest Region Police
+              <span style="font-size: 13px; font-weight: 600; color: #FFF; display:flex; align-items:center; gap:6px;">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                Nearby Police Station
               </span>
-              <span id="home-police-dist" class="badge badge-green" style="font-size: 10px;">Locating...</span>
+              <span id="home-police-dist" style="font-size: 11px; font-weight: 600; color: var(--accent-success-light);">Locating...</span>
             </div>
             <div id="home-police-body" style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">
-              Fetching nearest police station & contact for your current area...
+              Finding the nearest police station for your location...
             </div>
           </div>
 
-          <!-- Quick 1-Tap Emergency Sharing ("Make the things done what we want to share") -->
-          <div class="card" style="border-color: rgba(37, 211, 102, 0.3); background: rgba(37, 211, 102, 0.05);">
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
+          <!-- Quick Share Card -->
+          <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px;">
               <div style="display:flex; align-items:center; gap: 8px;">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                <b style="font-size: 13px; color: #FFF;">Instant WhatsApp SOS Share</b>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#25D366" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                <b style="font-size: 14px; font-weight: 600; color: #FFF;">Quick Share</b>
               </div>
-              <span class="badge badge-whatsapp">1-TAP BLAST</span>
             </div>
             <p style="font-size: 12px; color: var(--text-secondary); line-height: 1.4; margin-bottom: 10px;">
-              Pre-fills an immediate emergency alert message with your live map link, hostel address, battery, and medical notes.
+              Share your live location link, battery level, and medical info with any contact.
             </p>
             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-              <button class="btn btn-whatsapp" onclick="shareWhatsAppSOS()" style="padding: 10px; font-size: 12px;">
+              <button class="btn btn-whatsapp" onclick="shareWhatsAppSOS()" style="padding: 10px; font-size: 13px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                WhatsApp Blast
+                WhatsApp
               </button>
-              <button class="btn btn-secondary" onclick="shareNativeSheet()" style="padding: 10px; font-size: 12px;">
+              <button class="btn btn-secondary" onclick="shareNativeSheet()" style="padding: 10px; font-size: 13px;">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" x2="15.42" y1="13.51" y2="17.49"/><line x1="15.41" x2="8.59" y1="6.51" y2="10.49"/></svg>
-                Share Tracker
+                Share Link
               </button>
             </div>
           </div>
 
-          <!-- Rapid Women's Safety Tools -->
-          <h3 style="font-size: 14px; font-weight: 800; color: var(--text-secondary); margin: 18px 0 10px 0; letter-spacing: 0.5px; text-transform: uppercase;">
-            Tactical Safety Toolkit
+          <!-- Safety Tools -->
+          <h3 style="font-size: 13px; font-weight: 600; color: var(--text-secondary); margin: 16px 0 10px 2px;">
+            Safety Tools
           </h3>
           
-          <!-- Tool 1: Fake Call Simulator -->
           <div class="tool-tile" onclick="triggerFakeCall()">
-            <div class="tool-icon-box" style="background: rgba(34, 197, 94, 0.16); border: 1px solid rgba(34, 197, 94, 0.36);">
+            <div class="tool-icon-box" style="background: rgba(34, 197, 94, 0.12);">
               <svg viewBox="0 0 24 24" fill="none" stroke="#4ADE80"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
             </div>
             <div style="flex: 1;">
-              <div style="font-size: 14px; font-weight: 700; color: #FFF;">Discreet Fake Call ("Mom Calling")</div>
-              <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Instant audio excuse to escape uncomfortable cab/street situations</div>
+              <div style="font-size: 14px; font-weight: 600; color: #FFF;">Fake Call</div>
+              <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Simulate an incoming call from Mom</div>
             </div>
-            <span class="badge badge-green">TEST</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
 
-          <!-- Tool 2: High-Decibel Siren -->
           <div class="tool-tile" onclick="toggleSiren()">
-            <div class="tool-icon-box" id="siren-icon-box" style="background: rgba(239, 68, 68, 0.2); border: 1px solid rgba(239, 68, 68, 0.4);">
+            <div class="tool-icon-box" id="siren-icon-box" style="background: rgba(239, 68, 68, 0.14);">
               <svg viewBox="0 0 24 24" fill="none" stroke="#F87171"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
             </div>
             <div style="flex: 1;">
-              <div style="font-size: 14px; font-weight: 700; color: #FFF;" id="siren-title">Acoustic Deterrent Siren & Strobe</div>
-              <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;" id="siren-desc">1300Hz pulsating audio deterrent to attract immediate bystanders</div>
+              <div style="font-size: 14px; font-weight: 600; color: #FFF;" id="siren-title">Safety Siren</div>
+              <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;" id="siren-desc">Loud alert sound &amp; screen flash</div>
             </div>
-            <span class="badge badge-red" id="siren-badge">ALARM</span>
+            <span id="siren-badge" style="font-size: 11px; font-weight: 600; color: var(--text-muted);">Off</span>
           </div>
 
-          <!-- Tool 3: Safe Arrival Timer -->
           <div class="tool-tile" onclick="switchTab('checkin')">
-            <div class="tool-icon-box" style="background: rgba(16, 185, 129, 0.2); border: 1px solid rgba(16, 185, 129, 0.4);">
+            <div class="tool-icon-box" style="background: rgba(16, 185, 129, 0.14);">
               <svg viewBox="0 0 24 24" fill="none" stroke="#34D399"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
             </div>
             <div style="flex: 1;">
-              <div style="font-size: 14px; font-weight: 700; color: #FFF;">Safe Commute Arrival Watch</div>
-              <div style="font-size: 11px; color: var(--text-secondary); margin-top: 2px;">Auto-alerts parents if you fail to arrive within your timer</div>
+              <div style="font-size: 14px; font-weight: 600; color: #FFF;">Commute Timer</div>
+              <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;">Notify contacts if you don't check in on time</div>
             </div>
-            <span class="badge badge-green">ARM</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
           </div>
 
           <!-- Quick Helplines -->
@@ -1335,8 +1325,8 @@
                 </div>
                 <div style="font-size: 12px; color: var(--text-secondary); margin-top: 2px;" id="profile-email-display">priya@safepulse.org</div>
                 <div style="margin-top: 7px;">
-                  <button type="button" onclick="openAvatarPicker('profile')" style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:4px 10px; border-radius:9999px; cursor:pointer;">
-                    📷 Edit Photo
+                  <button type="button" onclick="openAvatarPicker('profile')" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#E5E7EB; font-size:11px; font-weight:500; padding:5px 10px; border-radius:9999px; cursor:pointer;">
+                    Change Photo
                   </button>
                 </div>
               </div>
@@ -1454,112 +1444,112 @@
         <div style="display:flex; justify-content:center; margin-bottom: 6px;">
           <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/></svg>
         </div>
-        <h2 style="font-size: 20px; font-weight: 800; letter-spacing: 0.5px;">SOS BROADCAST ACTIVATED</h2>
+        <h2 style="font-size: 19px; font-weight: 700;">Emergency SOS Active</h2>
         <p style="font-size: 12px; color: rgba(255,255,255,0.9); margin-top: 4px;">
-          Parents notified • WhatsApp dispatch ready • GPS streaming live
+          Live location sharing is active
         </p>
       </div>
 
       <div class="card">
         <div style="display:flex; justify-content:space-between; margin-bottom: 8px;">
-          <span style="font-size: 11px; font-weight: 800; color: var(--accent-success); letter-spacing: 0.5px;">
-            📡 LIVE TELEMETRY
+          <span style="font-size: 12px; font-weight: 600; color: var(--accent-success);">
+            Live Status
           </span>
-          <span style="font-size: 11px; color: var(--text-muted);" id="active-ping-time">Streaming...</span>
+          <span style="font-size: 11px; color: var(--text-muted);" id="active-ping-time">Updating...</span>
         </div>
         <div style="font-size: 13px; margin-bottom: 5px;">
           <span style="color:var(--text-secondary);">Coordinates: </span>
-          <b id="active-coords" style="color:#FFF; font-variant-numeric: tabular-nums;">28.5450, 77.1926</b>
+          <b id="active-coords" style="color:#FFF; font-weight: 500; font-variant-numeric: tabular-nums;">28.5450, 77.1926</b>
         </div>
         <div style="font-size: 13px; margin-bottom: 5px;">
-          <span style="color:var(--text-secondary);">Precision Radius: </span>
-          <b style="color:var(--accent-success);">±5 meters (High Accuracy)</b>
+          <span style="color:var(--text-secondary);">Accuracy: </span>
+          <b style="color:var(--accent-success); font-weight: 500;">High Accuracy GPS</b>
         </div>
         <div style="font-size: 13px;">
-          <span style="color:var(--text-secondary);">Device Battery: </span>
-          <b style="color:#FFF;" id="active-battery">85% Normal</b>
+          <span style="color:var(--text-secondary);">Battery: </span>
+          <b style="color:#FFF; font-weight: 500;" id="active-battery">85% Normal</b>
         </div>
       </div>
 
-      <!-- Live Emergency Breadcrumb Trace Map -->
-      <div class="card" style="padding: 10px; margin-bottom: 14px; border-color: rgba(239, 68, 68, 0.4);">
+      <!-- Live Location Trail Map -->
+      <div class="card" style="padding: 10px; margin-bottom: 12px; border-color: rgba(239, 68, 68, 0.25);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px; padding: 0 4px;">
-          <span style="font-size: 11px; font-weight: 800; color: #EF4444; letter-spacing: 0.5px;">
-            🔴 LIVE GPS BREADCRUMB TRACE
+          <span style="font-size: 12px; font-weight: 600; color: #F87171;">
+            Live Location Trail
           </span>
-          <span style="font-size: 11px; color: var(--accent-success); font-weight:700;" id="emergency-update-counter">● Streaming Live</span>
+          <span style="font-size: 11px; color: var(--accent-success); font-weight:500;" id="emergency-update-counter">Live</span>
         </div>
-        <div id="active-emergency-map" style="width: 100%; height: 200px; border-radius: 14px; overflow: hidden; background: #050806; border: 1px solid rgba(239, 68, 68, 0.35); position: relative; z-index: 10;"></div>
+        <div id="active-emergency-map" style="width: 100%; height: 200px; border-radius: 12px; overflow: hidden; background: #0B0D0E; border: 1px solid var(--border-subtle); position: relative; z-index: 10;"></div>
       </div>
 
       <div class="card">
-        <div style="font-size: 12px; font-weight: 800; color: #FFF; margin-bottom: 8px;">
-          👨‍👩‍👧 Emergency Circle Alerted
+        <div style="font-size: 13px; font-weight: 600; color: #FFF; margin-bottom: 8px;">
+          Emergency Contacts
         </div>
         <div id="active-contacts-notified" style="display:flex; flex-direction:column; gap: 6px;">
           <!-- Dynamically filled -->
         </div>
       </div>
 
-      <div class="card" id="active-police-card" style="border-color: rgba(59, 130, 246, 0.38); background: rgba(11, 18, 26, 0.92);">
+      <div class="card" id="active-police-card">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-          <span style="font-size: 12px; font-weight: 800; color: #93C5FD;">🚓 Nearest Police (Shared with Circle)</span>
-          <span id="active-police-dist" class="badge badge-green" style="font-size: 10px;">112 ERSS</span>
+          <span style="font-size: 13px; font-weight: 600; color: #FFF;">Nearby Police Station</span>
+          <span id="active-police-dist" style="font-size: 11px; font-weight: 600; color: var(--accent-success-light);">112</span>
         </div>
         <div id="active-police-body" style="font-size: 12px; color: var(--text-secondary);">
-          Loading nearest region police station & contact...
+          Finding nearest police station...
         </div>
       </div>
 
       <div style="display:flex; flex-direction:column; gap: 8px; margin-bottom: 16px;">
         <button class="btn btn-whatsapp" onclick="shareWhatsAppSOS()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-          Broadcast WhatsApp Emergency SOS
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          Send WhatsApp Alert
         </button>
         <button class="btn btn-primary" onclick="openLiveTrackerWindow()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"/><path d="m10 15 5-3-5-3v6z"/></svg>
-          Open Live Guardian Tracking Map
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><path d="m10 15 5-3-5-3v6z"/></svg>
+          Open Live Map
         </button>
         <button class="btn btn-emergency" onclick="toggleSiren()">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-          Toggle 1300Hz Deterrent Siren
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+          Toggle Siren
         </button>
         <a href="tel:112" class="btn btn-secondary">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
-          Call Police Dispatch (112)
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#EF4444" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          Call 112
         </a>
       </div>
 
       <!-- Safe Disarm with PIN Verification -->
-      <button class="btn btn-safe" style="font-size: 15px; padding: 14px;" onclick="promptDisarmEmergency()">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-        I AM SAFE (DISARM EMERGENCY)
+      <button class="btn btn-safe" style="font-size: 14px; padding: 14px;" onclick="promptDisarmEmergency()">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
+        I Am Safe (Turn Off SOS)
       </button>
     </div>
 
-    <!-- SOS TRIGGER COUNTDOWN MODAL (Apple Style) -->
+    <!-- SOS TRIGGER COUNTDOWN MODAL -->
     <div class="modal-overlay" id="sos-trigger-modal">
-      <div class="modal-sheet" style="background: #0B120D; border-top-color: #EF4444; text-align: center;">
-        <span class="badge badge-red">EMERGENCY CONFIRMATION</span>
-        <h2 style="font-size: 22px; font-weight: 900; margin: 10px 0 4px 0;">Alerting Guardians & Police</h2>
-        <p style="font-size: 13px; color: var(--text-secondary);">Dispatching emergency broadcast in:</p>
+      <div class="modal-sheet" style="background: var(--bg-surface); border-top: 1px solid rgba(239, 68, 68, 0.35); text-align: center;">
+        <span style="font-size: 11px; font-weight: 600; color: #F87171;">Emergency Alert</span>
+        <h2 style="font-size: 20px; font-weight: 700; margin: 6px 0 4px 0;">Notifying Contacts</h2>
+        <p style="font-size: 13px; color: var(--text-secondary);">Sending alert in:</p>
 
-        <div style="width: 130px; height: 130px; border-radius: 50%; border: 4px solid #EF4444; display:flex; flex-direction:column; align-items:center; justify-content:center; margin: 16px auto; background: rgba(239, 68, 68, 0.1); box-shadow: 0 0 25px var(--accent-danger-glow);">
-          <span style="font-size: 54px; font-weight: 900; color: #FFF; font-variant-numeric: tabular-nums;" id="countdown-num">3</span>
-          <span style="font-size: 10px; font-weight: 800; letter-spacing: 1px; color: #EF4444;">SECONDS</span>
+        <div style="width: 120px; height: 120px; border-radius: 50%; border: 3px solid #EF4444; display:flex; flex-direction:column; align-items:center; justify-content:center; margin: 16px auto; background: rgba(239, 68, 68, 0.08);">
+          <span style="font-size: 48px; font-weight: 700; color: #FFF; font-variant-numeric: tabular-nums;" id="countdown-num">3</span>
+          <span style="font-size: 11px; font-weight: 500; color: #F87171;">seconds</span>
         </div>
 
         <button class="btn btn-emergency" style="font-size: 14px; margin-bottom: 10px;" onclick="activateEmergencyNow()">
-          ⚡ SEND SOS IMMEDIATELY (SKIP TIMER)
+          Send SOS Now
         </button>
 
         <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 8px;">
           <button class="btn btn-secondary" onclick="enableStealthMode()">
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" x2="23" y1="1" y2="23"/></svg>
-            Stealth Mode
+            Silent Mode
           </button>
           <button class="btn btn-secondary" onclick="cancelSOSModal()">
-            Cancel Alert
+            Cancel
           </button>
         </div>
       </div>
@@ -1568,17 +1558,17 @@
     <!-- FAKE CALL SCREEN MODAL -->
     <div id="fake-call-view">
       <div style="text-align: center; margin-top: 40px;">
-        <p style="font-size: 14px; color: var(--text-muted); font-weight: 600;">Incoming Call...</p>
-        <h2 style="font-size: 32px; font-weight: 800; color: #FFF; margin-top: 6px;">Mom ❤️</h2>
+        <p style="font-size: 14px; color: var(--text-muted); font-weight: 500;">Incoming call...</p>
+        <h2 style="font-size: 30px; font-weight: 700; color: #FFF; margin-top: 6px;">Mom</h2>
         <p style="font-size: 14px; color: var(--text-secondary); margin-top: 4px;">Mobile +91 98765 11111</p>
       </div>
 
       <div style="text-align: center;">
-        <div style="width: 100px; height: 100px; border-radius: 50%; background: #0D1912; display:flex; align-items:center; justify-content:center; margin: 0 auto; border: 2px solid var(--accent-success);">
+        <div style="width: 100px; height: 100px; border-radius: 50%; background: var(--bg-surface-elevated); display:flex; align-items:center; justify-content:center; margin: 0 auto; border: 2px solid var(--border-subtle);">
           <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#FFF" stroke-width="1.8"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
         </div>
-        <p style="font-size: 12px; color: var(--accent-success); font-weight: 700; margin-top: 14px;">
-          SafePulse Tactical Discreet Disruption
+        <p style="font-size: 12px; color: var(--text-secondary); font-weight: 500; margin-top: 14px;">
+          WhatsApp Voice Call
         </p>
       </div>
 
@@ -1670,24 +1660,24 @@
           </div>
         </div>
 
-        <div id="checkin-eta-preview" style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.28); border-radius:12px; padding:9px 12px; font-size:12px; color:var(--accent-success-light); font-weight:700; margin-bottom:14px; text-align:center;">
-          ⏱️ Timer: 20m • All Circle Contacts Notified
+        <div id="checkin-eta-preview" style="background:rgba(34,197,94,0.08); border:1px solid rgba(34,197,94,0.25); border-radius:10px; padding:9px 12px; font-size:12px; color:var(--accent-success-light); font-weight:600; margin-bottom:14px; text-align:center;">
+          Timer: 20m • All Circle Contacts Notified
         </div>
 
         <div style="display:flex; gap: 8px;">
           <button type="button" class="btn btn-secondary" onclick="closeAddCheckInModal()">Cancel</button>
-          <button type="button" class="btn btn-safe" onclick="saveNewCheckIn()">Start Watch & Notify Circle</button>
+          <button type="button" class="btn btn-safe" onclick="saveNewCheckIn()">Start Watch</button>
         </div>
       </div>
     </div>
 
-    <!-- INSTAGRAM-STYLE PROFILE PHOTO PICKER MODAL -->
+    <!-- PROFILE PHOTO PICKER MODAL -->
     <div class="modal-overlay" id="avatar-picker-modal" onclick="if(event.target===this) closeAvatarPicker()">
       <div class="modal-sheet">
         <div style="width:38px; height:4px; border-radius:2px; background:rgba(255,255,255,0.2); margin:0 auto 14px auto;"></div>
-        <h3 style="font-size: 17px; font-weight: 800; margin-bottom: 4px; text-align:center;">Change Profile Photo</h3>
-        <p style="font-size: 11px; color: var(--text-secondary); text-align:center; margin-bottom: 16px;">
-          Auto-cropped to square & synced to your Safety Profile & Guardian Tracker.
+        <h3 style="font-size: 17px; font-weight: 700; margin-bottom: 4px; text-align:center;">Change Profile Photo</h3>
+        <p style="font-size: 12px; color: var(--text-secondary); text-align:center; margin-bottom: 16px;">
+          Saved to your profile and shared during emergencies.
         </p>
 
         <input type="file" id="avatar-camera-input" accept="image/*" capture="user" style="display:none;" onchange="handleAvatarFileSelected(event)">
@@ -1695,18 +1685,18 @@
 
         <div style="display:flex; flex-direction:column; gap: 9px;">
           <button class="btn btn-primary" onclick="document.getElementById('avatar-camera-input').click()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
-            Take Selfie / Camera
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+            Take Photo
           </button>
           <button class="btn btn-secondary" onclick="document.getElementById('avatar-gallery-input').click()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
-            Choose from Phone Gallery
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="18" height="18" x="3" y="3" rx="2" ry="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+            Choose from Gallery
           </button>
           <button class="btn btn-secondary" onclick="promptAvatarUrl()">
-            🔗 Paste Image URL
+            Paste Image URL
           </button>
-          <button class="btn btn-secondary" onclick="removeAvatarPhoto()" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.35);">
-            🗑️ Remove Current Photo
+          <button class="btn btn-secondary" onclick="removeAvatarPhoto()" style="color: var(--accent-danger); border-color: rgba(239, 68, 68, 0.3);">
+            Remove Photo
           </button>
           <button class="btn btn-secondary" onclick="closeAvatarPicker()" style="margin-top:4px; opacity:0.8;">
             Cancel
@@ -1717,11 +1707,11 @@
 
     <!-- APP UPDATE AVAILABLE POPUP MODAL -->
     <div class="modal-overlay" id="app-update-modal">
-      <div class="modal-sheet" style="background: #0B120D; border-top: 2px solid var(--accent-success);">
+      <div class="modal-sheet" style="background: var(--bg-surface); border-top: 2px solid var(--accent-success);">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
-          <span class="badge badge-green">🚀 APP UPDATE</span>
-          <span id="update-version-pill" style="font-size: 11px; font-weight: 800; color: var(--accent-success-light); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); padding: 4px 10px; border-radius: 9999px;">
-            v1.1.0
+          <span style="font-size: 12px; font-weight: 600; color: var(--accent-success-light);">App Update</span>
+          <span id="update-version-pill" style="font-size: 11px; font-weight: 700; color: var(--accent-success-light); background: rgba(34,197,94,0.12); border: 1px solid rgba(34,197,94,0.3); padding: 4px 10px; border-radius: 9999px;">
+            v1.1.2
           </span>
         </div>
         <h3 id="update-modal-title" style="font-size: 20px; font-weight: 800; color: #FFFFFF; margin-bottom: 6px;">
@@ -1986,7 +1976,7 @@
               pendingBgSyncCreds = null;
               clearInterval(bgSyncTimer);
               loadDashboardData();
-              showToast('✅ Database Reconnected & Synced');
+              showToast('Synced with server');
             }
           }
         } catch (e) {}
@@ -2069,16 +2059,16 @@
           : 'Station Helpline';
 
         bodyEl.innerHTML = `
-          <div style="font-size:14px; font-weight:800; color:#FFF;">${st.name}</div>
-          <div style="font-size:11px; color:var(--text-secondary); margin-top:2px; margin-bottom:8px;">${st.address || ''}</div>
-          <div style="background:rgba(5,9,6,0.6); border:1px solid rgba(59,130,246,0.25); border-radius:10px; padding:7px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+          <div style="font-size:14px; font-weight:600; color:#FFF;">${st.name}</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:2px; margin-bottom:8px;">${st.address || ''}</div>
+          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:8px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
             <div>
-              <div style="font-size:10px; color:#93C5FD; font-weight:700;">${phoneSub}</div>
-              <div style="font-size:13px; color:#4ADE80; font-weight:800; font-variant-numeric:tabular-nums;">📞 ${displayPhone}</div>
+              <div style="font-size:11px; color:var(--text-secondary); font-weight:500;">${phoneSub}</div>
+              <div style="font-size:13px; color:#FFF; font-weight:600; font-variant-numeric:tabular-nums;">${displayPhone}</div>
             </div>
             <div style="display:flex; gap:6px; flex-shrink:0;">
-              <a href="${dialHref}" style="background:rgba(34,197,94,0.16); border:1px solid rgba(34,197,94,0.4); color:#4ADE80; border-radius:8px; padding:6px 9px; font-size:11px; font-weight:800; text-decoration:none;">Call</a>
-              <a href="${st.mapsUrl}" target="_blank" style="background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.4); color:#93C5FD; border-radius:8px; padding:6px 9px; font-size:11px; font-weight:800; text-decoration:none;">Map</a>
+              <a href="${dialHref}" style="background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.32); color:#4ADE80; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; text-decoration:none;">Call</a>
+              <a href="${st.mapsUrl}" target="_blank" style="background:rgba(255,255,255,0.06); border:1px solid rgba(255,255,255,0.12); color:#FFF; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; text-decoration:none;">Map</a>
             </div>
           </div>
         `;
@@ -2209,7 +2199,7 @@
 
     // Live Battery Telemetry (Android Native Bridge + Web Battery API)
     function updateBatteryUi() {
-      const batLabel = currentBattery + '% ' + (isBatteryCharging ? '⚡ Charging' : (currentBattery <= 20 ? '⚠️ Low' : 'Normal'));
+      const batLabel = currentBattery + '% ' + (isBatteryCharging ? 'Charging' : (currentBattery <= 20 ? 'Low' : 'Normal'));
       const activeBat = document.getElementById('active-battery');
       if (activeBat) activeBat.innerText = batLabel;
     }
@@ -2494,7 +2484,7 @@
             return;
           }
         } catch (err) {
-          showToast('⚠️ Enable Android Location/GPS permission');
+          showToast('Enable location permission on your device');
           return;
         }
       }
@@ -2513,9 +2503,9 @@
           console.warn('GPS notice:', err.message);
           if (!window.isSecureContext) {
             updateSecureContextNotice(true);
-            showToast('⚠️ HTTP LAN blocks browser GPS — Tap map or Simulate Walk');
+            showToast('Browser GPS needs HTTPS — tap the map or use Simulate Walk');
           } else {
-            showToast('⚠️ Allow location permission in browser settings');
+            showToast('Allow location permission in browser settings');
           }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
@@ -2729,7 +2719,7 @@
         pendingVerifyEmail = '';
         pendingVerifyPassword = '';
 
-        showToast('✅ Email Verified & Profile Armed');
+        showToast('Email verified. Account ready.');
         enterApplication();
       } catch (err) {
         console.error(err);
@@ -2796,7 +2786,7 @@
       document.getElementById('auth-error-banner').style.display = 'none';
       showToast('Connecting to SafePulse database...');
       const slowTimer = setTimeout(() => {
-        showToast('⏳ Waking cloud database (checking cache fallback)...');
+        showToast('Connecting to server...');
       }, 2400);
 
       try {
@@ -2827,7 +2817,7 @@
         if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
         SafePulseCache.saveSession(data.user, data.profile, data.contacts, { identifier, password });
 
-        showToast('✅ Authorization Verified');
+        showToast('Signed in');
         enterApplication();
       } catch (err) {
         clearTimeout(slowTimer);
@@ -2840,7 +2830,7 @@
           isOfflineCacheMode = true;
           localStorage.setItem('safepulse_token', authToken);
           SafePulseCache.saveSession(cached.user, cached.profile, cached.contacts, { identifier, password });
-          showToast('⚡ Logged in via Cache Memory (Syncing DB...)');
+          showToast('Signed in offline (syncing with server)');
           startBackgroundDbSync(identifier, password);
           enterApplication();
           return;
@@ -2909,7 +2899,7 @@
         if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
         SafePulseCache.saveSession(data.user, data.profile, data.contacts || [], { identifier: email, password });
 
-        showToast('🎉 Safety Profile Created & Armed');
+        showToast('Account created');
         enterApplication();
       } catch (err) {
         console.error(err);
@@ -3099,7 +3089,7 @@
             currentUser = cachedUser;
             currentProfile = cachedProf;
             isOfflineCacheMode = true;
-            showToast('⚡ Restored Session from Cache Memory');
+            showToast('Restored session offline');
             enterApplication();
             return;
           }
@@ -3389,29 +3379,29 @@
       if (nextIdx >= 0) {
         const nextTarget = activeSosWhatsappTargets[nextIdx];
         queueBanner = `
-          <button type="button" onclick="dispatchGuardianWhatsApp(${nextIdx})" class="btn btn-whatsapp" style="padding: 10px 12px; font-size: 12px; margin-bottom: 4px; width: 100%;">
-            📲 Send Next WhatsApp SOS → ${nextTarget.name} (${sentCount}/${totalCount} Sent)
+          <button type="button" onclick="dispatchGuardianWhatsApp(${nextIdx})" class="btn btn-whatsapp" style="padding: 10px 12px; font-size: 13px; margin-bottom: 4px; width: 100%;">
+            Send Next WhatsApp Alert (${nextTarget.name} • ${sentCount}/${totalCount})
           </button>
         `;
       } else {
         queueBanner = `
-          <div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:8px 10px; border-radius:10px; text-align:center; margin-bottom:4px;">
-            ✅ All ${totalCount} Circle WhatsApp Alerts Opened
+          <div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.25); color:var(--accent-success-light); font-size:12px; font-weight:500; padding:8px 10px; border-radius:10px; text-align:center; margin-bottom:4px;">
+            All ${totalCount} Circle WhatsApp chats opened
           </div>
         `;
       }
 
       const cards = activeSosWhatsappTargets.map((t, idx) => `
-        <div style="background:var(--bg-surface-elevated); padding:9px 12px; border-radius:10px; border-left:3px solid ${t.opened ? 'var(--accent-success)' : '#25D366'}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="background:var(--bg-surface-elevated); padding:10px 12px; border-radius:10px; border:1px solid var(--border-subtle); border-left:3px solid ${t.opened ? 'var(--accent-success)' : '#25D366'}; display:flex; justify-content:space-between; align-items:center; gap:8px;">
           <div style="min-width:0;">
-            <div style="font-size:12px; font-weight:700; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-              ${t.name} (${t.relationship || 'Guardian'})
+            <div style="font-size:13px; font-weight:600; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+              ${t.name} (${t.relationship || 'Contact'})
             </div>
-            <div style="font-size:11px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'}; margin-top:1px;">
-              ${t.opened ? '✅ WhatsApp Launched' : '⏳ Ready to Send'} • ${t.displayPhone}
+            <div style="font-size:12px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'}; margin-top:2px;">
+              ${t.opened ? 'WhatsApp opened' : 'Ready to send'} • ${t.displayPhone}
             </div>
           </div>
-          <button type="button" onclick="dispatchGuardianWhatsApp(${idx})" style="flex-shrink:0; background:rgba(37,211,102,0.16); border:1px solid rgba(37,211,102,0.45); color:#4ADE80; border-radius:8px; padding:6px 10px; font-size:11px; font-weight:800; cursor:pointer;">
+          <button type="button" onclick="dispatchGuardianWhatsApp(${idx})" style="flex-shrink:0; background:rgba(37,211,102,0.14); border:1px solid rgba(37,211,102,0.35); color:#4ADE80; border-radius:8px; padding:6px 10px; font-size:12px; font-weight:600; cursor:pointer;">
             ${t.opened ? 'Resend' : 'WhatsApp'}
           </button>
         </div>
@@ -3479,13 +3469,13 @@
         const openedOk = dispatchGuardianWhatsApp(0, fromAutoTimer);
         showToast(
           openedOk
-            ? '📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name
-            : '📲 Tap "Send Next WhatsApp SOS" to launch WhatsApp'
+            ? 'Opening WhatsApp alert for ' + activeSosWhatsappTargets[0].name
+            : 'Tap "Send Next WhatsApp Alert" below'
         );
       } else {
         renderActiveSosContactsUI();
         if (!fromAutoTimer) shareWhatsAppSOS();
-        showToast('🚨 SOS Activated — Tap WhatsApp Broadcast below');
+        showToast('SOS Active — Share via WhatsApp below');
       }
 
       // 2. Single-round-trip background SOS DB persistence (does not delay WhatsApp!)
@@ -3569,7 +3559,7 @@
       if (isSimulating) toggleWalkingSimulation();
       stopSiren();
       document.getElementById('active-emergency-view').style.display = 'none';
-      showToast('✅ Emergency Resolved Safe');
+      showToast('SOS ended');
       switchTab('home');
     }
 
@@ -3660,9 +3650,9 @@
       try {
         isSirenOn = true;
         document.getElementById('viewport').classList.add('strobe-mode');
-        document.getElementById('siren-title').innerText = '🚨 Siren & Strobe Alarm ON';
-        document.getElementById('siren-desc').innerText = 'Tap to silence alarm';
-        document.getElementById('siren-badge').innerText = 'STOP';
+        document.getElementById('siren-title').innerText = 'Siren Active';
+        document.getElementById('siren-desc').innerText = 'Tap to stop sound and strobe';
+        document.getElementById('siren-badge').innerText = 'Stop';
 
         sirenAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
         sirenOsc = sirenAudioCtx.createOscillator();
@@ -3684,7 +3674,7 @@
         }, 35);
 
         sirenOsc.start();
-        showToast('Acoustic Deterrent Siren Active');
+        showToast('Siren started');
       } catch (e) {
         console.log('AudioContext gesture required', e);
       }
@@ -3692,9 +3682,9 @@
     function stopSiren() {
       isSirenOn = false;
       document.getElementById('viewport').classList.remove('strobe-mode');
-      document.getElementById('siren-title').innerText = 'Acoustic Deterrent Siren & Strobe';
-      document.getElementById('siren-desc').innerText = '1300Hz pulsating audio deterrent to attract immediate bystanders';
-      document.getElementById('siren-badge').innerText = 'ALARM';
+      document.getElementById('siren-title').innerText = 'Safety Siren';
+      document.getElementById('siren-desc').innerText = 'Loud alarm and screen flash';
+      document.getElementById('siren-badge').innerText = 'Off';
       try {
         if (sirenOsc) sirenOsc.stop();
         if (sirenAudioCtx) sirenAudioCtx.close();
@@ -3840,12 +3830,12 @@
         if (!arrivalStr) return;
         const diff = new Date(arrivalStr).getTime() - Date.now();
         if (diff <= 0) {
-          el.textContent = `⚠️ OVERDUE +${formatRemainingTimer(diff)}`;
+          el.textContent = `Overdue +${formatRemainingTimer(diff)}`;
           el.style.color = '#F87171';
           el.style.background = 'rgba(239,68,68,0.16)';
           el.style.borderColor = 'rgba(239,68,68,0.4)';
         } else {
-          el.textContent = `⏳ ${formatRemainingTimer(diff)} left`;
+          el.textContent = `${formatRemainingTimer(diff)} left`;
           el.style.color = '#4ADE80';
           el.style.background = 'rgba(34,197,94,0.14)';
           el.style.borderColor = 'rgba(34,197,94,0.35)';
@@ -3867,32 +3857,32 @@
       const totalCount = activeCommuteWhatsappTargets.length;
 
       const headerBtn = nextIdx >= 0
-        ? `<button type="button" onclick="dispatchCommuteWhatsApp(${nextIdx}, '${eventLabel}')" class="btn btn-whatsapp" style="padding:10px 12px; font-size:12px; width:100%; margin-bottom:8px;">
-             📲 Send Next Commute Update → ${activeCommuteWhatsappTargets[nextIdx].name} (${sentCount}/${totalCount})
+        ? `<button type="button" onclick="dispatchCommuteWhatsApp(${nextIdx}, '${eventLabel}')" class="btn btn-whatsapp" style="padding:10px 12px; font-size:13px; width:100%; margin-bottom:8px;">
+             Send Trip Update (${activeCommuteWhatsappTargets[nextIdx].name} • ${sentCount}/${totalCount})
            </button>`
-        : `<div style="background:rgba(34,197,94,0.12); border:1px solid rgba(34,197,94,0.3); color:var(--accent-success-light); font-size:11px; font-weight:700; padding:8px; border-radius:10px; text-align:center; margin-bottom:8px;">
-             ✅ All ${totalCount} Circle Contacts Notified (${eventLabel})
+        : `<div style="background:rgba(34,197,94,0.1); border:1px solid rgba(34,197,94,0.25); color:var(--accent-success-light); font-size:12px; font-weight:500; padding:8px; border-radius:10px; text-align:center; margin-bottom:8px;">
+             All ${totalCount} contacts notified (${eventLabel})
            </div>`;
 
       const rows = activeCommuteWhatsappTargets.map((t, idx) => `
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:7px 10px; border-radius:10px; background:rgba(5,9,6,0.65); border:1px solid rgba(34,197,94,0.18);">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; padding:8px 10px; border-radius:10px; background:var(--bg-surface-elevated); border:1px solid var(--border-subtle);">
           <div style="min-width:0;">
-            <div style="font-size:12px; font-weight:700; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.name} (${t.relationship || 'Guardian'})</div>
-            <div style="font-size:10px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'};">
-              ${t.opened ? '✅ Notification Sent' : '⏳ Tap WhatsApp to Notify'} • ${t.displayPhone}
+            <div style="font-size:13px; font-weight:600; color:#FFF; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${t.name} (${t.relationship || 'Contact'})</div>
+            <div style="font-size:11px; color:${t.opened ? 'var(--accent-success-light)' : 'var(--text-secondary)'};">
+              ${t.opened ? 'WhatsApp opened' : 'Tap to notify'} • ${t.displayPhone}
             </div>
           </div>
-          <button type="button" onclick="dispatchCommuteWhatsApp(${idx}, '${eventLabel}')" style="flex-shrink:0; background:rgba(37,211,102,0.16); border:1px solid rgba(37,211,102,0.45); color:#4ADE80; border-radius:8px; padding:5px 9px; font-size:11px; font-weight:800; cursor:pointer;">
+          <button type="button" onclick="dispatchCommuteWhatsApp(${idx}, '${eventLabel}')" style="flex-shrink:0; background:rgba(37,211,102,0.14); border:1px solid rgba(37,211,102,0.35); color:#4ADE80; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer;">
             ${t.opened ? 'Resend' : 'WhatsApp'}
           </button>
         </div>
       `).join('');
 
       box.innerHTML = `
-        <div class="card" style="margin-bottom:0; border-color: rgba(37,211,102,0.35); background: rgba(11,18,13,0.96);">
+        <div class="card" style="margin-bottom:0;">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-            <span style="font-size:12px; font-weight:800; color:#4ADE80;">🔔 Circle Commute Alert (${eventLabel})</span>
-            <button type="button" onclick="document.getElementById('checkin-broadcast-banner').style.display='none'" style="background:none; border:none; color:var(--text-muted); font-size:12px; font-weight:700; cursor:pointer;">✕</button>
+            <span style="font-size:13px; font-weight:600; color:#FFF;">Notify Circle (${eventLabel})</span>
+            <button type="button" onclick="document.getElementById('checkin-broadcast-banner').style.display='none'" style="background:none; border:none; color:var(--text-muted); font-size:13px; font-weight:600; cursor:pointer;">✕</button>
           </div>
           ${headerBtn}
           <div style="display:flex; flex-direction:column; gap:6px;">${rows}</div>
@@ -3983,11 +3973,11 @@
           </div>
           ${isActive ? `
             <div style="margin-top:10px; display:flex; align-items:center; justify-content:space-between; gap:8px;">
-              <span class="checkin-countdown" data-arrival="${c.expectedArrival}" style="font-size:12px; font-weight:800; font-variant-numeric:tabular-nums; padding:5px 10px; border-radius:9999px; border:1px solid rgba(34,197,94,0.35); background:rgba(34,197,94,0.14); color:#4ADE80;">
-                ⏳ Calculating...
+              <span class="checkin-countdown" data-arrival="${c.expectedArrival}" style="font-size:12px; font-weight:600; font-variant-numeric:tabular-nums; padding:5px 10px; border-radius:9999px; border:1px solid rgba(34,197,94,0.28); background:rgba(34,197,94,0.12); color:#4ADE80;">
+                Calculating...
               </span>
-              <button type="button" onclick="openSOSModal()" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.38); color:#F87171; border-radius:8px; padding:5px 9px; font-size:11px; font-weight:800; cursor:pointer;">
-                🚨 SOS
+              <button type="button" onclick="openSOSModal()" style="background:rgba(239,68,68,0.14); border:1px solid rgba(239,68,68,0.35); color:#F87171; border-radius:8px; padding:5px 10px; font-size:12px; font-weight:600; cursor:pointer;">
+                SOS
               </button>
             </div>
             <div style="margin-top:10px; display:flex; gap:8px;">
@@ -4124,7 +4114,7 @@
           headers: { Authorization: 'Bearer ' + authToken }
         });
         const data = await res.json().catch(() => ({}));
-        showToast('✅ Safe Arrival Confirmed • Circle Notified');
+        showToast('Marked safe and circle notified');
         if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_checkins_' + currentUser.id);
         await loadCheckIns(true);
         prepareCommuteBroadcast(data.notifications, 'COMPLETED', title, new Date().toISOString(), data.trackingUrl);
@@ -4272,7 +4262,7 @@
 
       if (!authToken || authToken === 'cached_offline_session') {
         toggleProfileEditMode(false);
-        showToast('⚡ Saved to Local Cache Memory');
+        showToast('Saved offline');
         return;
       }
 
@@ -4314,7 +4304,7 @@
       } catch (e) {
         console.error(e);
         toggleProfileEditMode(false);
-        showToast('⚡ Saved to Cache (DB offline/waking up)');
+        showToast('Saved offline (server reconnecting)');
       }
     }
 
@@ -4431,7 +4421,7 @@
       applyAvatarUi(photoValue, updated.fullName || 'Member');
 
       if (!authToken || authToken === 'cached_offline_session') {
-        showToast(photoValue ? '⚡ Photo Saved to Cache' : 'Photo Removed (Cache)');
+        showToast(photoValue ? 'Photo saved offline' : 'Photo removed offline');
         return;
       }
 
@@ -4445,13 +4435,13 @@
           currentProfile = await res.json();
           SafePulseCache.saveSession(currentUser, currentProfile, null);
           applyAvatarUi(currentProfile.profilePhoto || '', currentProfile.fullName || 'Member');
-          showToast(photoValue ? '✅ Profile Photo Updated!' : '🗑️ Profile Photo Removed');
+          showToast(photoValue ? 'Profile photo updated' : 'Profile photo removed');
         } else {
           showToast('Saved locally (Server sync failed)');
         }
       } catch (e) {
         console.error(e);
-        showToast('⚡ Photo Saved Locally (Syncing later)');
+        showToast('Photo saved offline (will sync later)');
       }
     }
 
