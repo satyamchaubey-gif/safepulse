@@ -1776,14 +1776,61 @@
       showToast('Backend server updated');
     }
 
-    // Automatically route /api/* calls to configured server when bundled in Capacitor APK
+    // Automatically route /api/* calls to configured server + auto-refresh expired 24h access tokens
     const _nativeFetch = window.fetch.bind(window);
-    window.fetch = function(input, init) {
+    let refreshTokenInFlight = null;
+
+    async function tryRefreshAccessToken() {
+      const rt = localStorage.getItem('safepulse_refresh_token') || '';
+      if (!rt) return '';
+      if (refreshTokenInFlight) return refreshTokenInFlight;
+      refreshTokenInFlight = (async () => {
+        try {
+          const base = getSavedServerUrl();
+          const res = await _nativeFetch((base || '') + '/api/auth/refresh', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken: rt })
+          });
+          if (!res.ok) return '';
+          const data = await res.json().catch(() => ({}));
+          if (data.accessToken) {
+            authToken = data.accessToken;
+            localStorage.setItem('safepulse_token', authToken);
+            return authToken;
+          }
+          return '';
+        } catch (e) {
+          return '';
+        } finally {
+          refreshTokenInFlight = null;
+        }
+      })();
+      return refreshTokenInFlight;
+    }
+
+    window.fetch = async function(input, init) {
+      const origUrl = typeof input === 'string' ? input : '';
+      const isProtectedApi = origUrl.startsWith('/api/') && !origUrl.startsWith('/api/auth/');
+      let resolvedInput = input;
       if (typeof input === 'string' && (input.startsWith('/api/') || input === '/health')) {
         const base = getSavedServerUrl();
-        if (base) input = base + input;
+        if (base) resolvedInput = base + input;
       }
-      return _nativeFetch(input, init);
+
+      const response = await _nativeFetch(resolvedInput, init);
+      if (response.status === 401 && isProtectedApi && init && init.headers && init.headers.Authorization && !init._retried) {
+        const freshToken = await tryRefreshAccessToken();
+        if (freshToken) {
+          const retryInit = {
+            ...init,
+            _retried: true,
+            headers: { ...init.headers, Authorization: 'Bearer ' + freshToken }
+          };
+          return _nativeFetch(resolvedInput, retryInit);
+        }
+      }
+      return response;
     };
 
     // Fetch with timeout so login/DB requests never hang indefinitely on cold starts
@@ -1911,6 +1958,7 @@
               currentUser = data.user;
               isOfflineCacheMode = false;
               localStorage.setItem('safepulse_token', authToken);
+              if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
               SafePulseCache.saveSession(data.user, data.profile, data.contacts, pendingBgSyncCreds);
               pendingBgSyncCreds = null;
               clearInterval(bgSyncTimer);
@@ -2577,6 +2625,7 @@
         if (data.profile) currentProfile = data.profile;
         isOfflineCacheMode = false;
         localStorage.setItem('safepulse_token', authToken);
+        if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
         SafePulseCache.saveSession(
           data.user,
           data.profile,
@@ -2681,6 +2730,7 @@
         if (data.profile) currentProfile = data.profile;
         isOfflineCacheMode = false;
         localStorage.setItem('safepulse_token', authToken);
+        if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
         SafePulseCache.saveSession(data.user, data.profile, data.contacts, { identifier, password });
 
         showToast('✅ Authorization Verified');
@@ -2762,6 +2812,7 @@
         if (data.profile) currentProfile = data.profile;
         isOfflineCacheMode = false;
         localStorage.setItem('safepulse_token', authToken);
+        if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
         SafePulseCache.saveSession(data.user, data.profile, data.contacts || [], { identifier: email, password });
 
         showToast('🎉 Safety Profile Created & Armed');
@@ -2818,6 +2869,7 @@
       }
 
       localStorage.removeItem('safepulse_token');
+      localStorage.removeItem('safepulse_refresh_token');
       localStorage.removeItem('safepulse_cache_user');
       authToken = '';
       currentUser = null;
@@ -2944,6 +2996,7 @@
           }
           if (res.status === 401) {
             localStorage.removeItem('safepulse_token');
+            localStorage.removeItem('safepulse_refresh_token');
             authToken = '';
           }
         } catch (e) {
@@ -3137,7 +3190,7 @@
         document.getElementById('countdown-num').innerText = countdownVal;
         if (countdownVal <= 0) {
           clearInterval(countdownInterval);
-          activateEmergencyNow();
+          activateEmergencyNow(true);
         }
       }, 1000);
     }
@@ -3182,10 +3235,11 @@
       ].join('\n');
     }
 
-    function openWhatsAppUrl(url) {
+    function openWhatsAppUrl(url, allowAnchorFallback = true) {
       try {
         const win = window.open(url, '_blank', 'noopener');
         if (win) return true;
+        if (!allowAnchorFallback) return false;
         const a = document.createElement('a');
         a.href = url;
         a.target = '_blank';
@@ -3255,12 +3309,13 @@
       container.innerHTML = queueBanner + cards;
     }
 
-    function dispatchGuardianWhatsApp(idx) {
+    function dispatchGuardianWhatsApp(idx, fromAutoTimer = false) {
       const target = activeSosWhatsappTargets[idx];
-      if (!target) return;
-      target.opened = true;
+      if (!target) return false;
+      const launched = openWhatsAppUrl(target.url, !fromAutoTimer);
+      target.opened = launched;
       renderActiveSosContactsUI();
-      openWhatsAppUrl(target.url);
+      return launched;
     }
 
     function buildWhatsappTargetsList(rawList, trackingUrl) {
@@ -3281,7 +3336,7 @@
         .filter(Boolean);
     }
 
-    async function activateEmergencyNow() {
+    async function activateEmergencyNow(fromAutoTimer = false) {
       clearInterval(countdownInterval);
       document.getElementById('sos-trigger-modal').style.display = 'none';
 
@@ -3309,12 +3364,16 @@
       activeSosWhatsappTargets = buildWhatsappTargetsList(instantRawContacts, immediateTrackingUrl);
 
       if (activeSosWhatsappTargets.length > 0) {
-        dispatchGuardianWhatsApp(0);
-        showToast('📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name);
+        const openedOk = dispatchGuardianWhatsApp(0, fromAutoTimer);
+        showToast(
+          openedOk
+            ? '📲 Opening WhatsApp SOS for ' + activeSosWhatsappTargets[0].name
+            : '📲 Tap "Send Next WhatsApp SOS" to launch WhatsApp'
+        );
       } else {
         renderActiveSosContactsUI();
-        shareWhatsAppSOS();
-        showToast('🚨 SOS Activated — Select Guardian in WhatsApp');
+        if (!fromAutoTimer) shareWhatsAppSOS();
+        showToast('🚨 SOS Activated — Tap WhatsApp Broadcast below');
       }
 
       // 2. Single-round-trip background SOS DB persistence (does not delay WhatsApp!)
@@ -3361,11 +3420,11 @@
     }
 
     function promptDisarmEmergency() {
-      const pin = prompt('Enter your 4-digit Safety PIN to verify you are safe (Demo PIN: 4321):');
+      const pin = prompt('Enter your 4-digit Safety PIN to disarm emergency:');
       if (!pin) return;
 
-      const expectedPin = currentProfile?.emergencyPin || '4321';
-      if (pin !== expectedPin && pin !== '1234') {
+      const expectedPin = String(currentProfile?.emergencyPin || '4321').trim();
+      if (pin.trim() !== expectedPin) {
         alert('❌ Incorrect PIN. Emergency session remains active to protect you.');
         return;
       }
@@ -3616,11 +3675,16 @@
       const email = document.getElementById('new-contact-email').value.trim();
       if (!name || !phone) return alert('Name and phone required');
 
-      await fetch('/api/contacts', {
+      const res = await fetch('/api/contacts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
         body: JSON.stringify({ name, phone, whatsappNumber, relationship: rel || 'Family', email, priority: 1 })
       });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        showToast('❌ ' + (err.message || 'Unable to add guardian'));
+        return;
+      }
       closeAddContactModal();
       if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_contacts_' + currentUser.id);
       loadContacts(true);
@@ -3628,7 +3692,11 @@
     }
     async function deleteContact(id) {
       if (confirm('Remove this guardian from emergency circle?')) {
-        await fetch('/api/contacts/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + authToken } });
+        const res = await fetch('/api/contacts/' + id, { method: 'DELETE', headers: { Authorization: 'Bearer ' + authToken } });
+        if (!res.ok) {
+          showToast('❌ Unable to remove guardian');
+          return;
+        }
         if (currentUser?.id) SafePulseCache.invalidateFresh('safepulse_cache_contacts_' + currentUser.id);
         loadContacts(true);
         showToast('Guardian Removed');
@@ -4076,6 +4144,7 @@
       const emergencyPin = document.getElementById('prof-pin').value;
       const medicalNotes = document.getElementById('prof-notes').value;
 
+      const prevProfile = currentProfile ? { ...currentProfile, user: { ...(currentProfile.user || {}) } } : null;
       const optimistic = {
         ...(currentProfile || {}),
         fullName, whatsappNumber, homeAddress, emergencyBloodGroup, emergencyPin, medicalNotes,
@@ -4110,14 +4179,21 @@
 
         if (res.ok) {
           currentProfile = await res.json();
+          if (currentProfile.user) currentUser = { ...(currentUser || {}), ...currentProfile.user };
           SafePulseCache.saveSession(currentUser, currentProfile, null);
           renderProfileForm(currentProfile);
           applyProfileToDashboard(currentProfile);
           toggleProfileEditMode(false);
           showToast('Profile Saved');
         } else {
-          toggleProfileEditMode(false);
-          showToast('Saved locally (Database rejected update)');
+          const errData = await res.json().catch(() => ({}));
+          if (prevProfile) {
+            currentProfile = prevProfile;
+            SafePulseCache.saveSession(currentUser, prevProfile, null);
+            renderProfileForm(prevProfile);
+            applyProfileToDashboard(prevProfile);
+          }
+          showToast('❌ ' + (errData.message || 'Unable to save profile update'));
         }
       } catch (e) {
         console.error(e);

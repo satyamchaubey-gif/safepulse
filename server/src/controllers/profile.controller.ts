@@ -54,13 +54,35 @@ export const updateProfile = async (req: Request, res: Response) => {
       email,
     } = req.body;
 
-    // Optionally update user phone/email
-    if (phone || email) {
+    const cleanEmail = email ? String(email).trim().toLowerCase() : undefined;
+    const cleanPhone = phone ? String(phone).trim() : undefined;
+
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return res.status(400).json({ message: 'Please enter a valid email address.' });
+    }
+
+    if (cleanEmail || cleanPhone) {
+      const conflict = await prisma.user.findFirst({
+        where: {
+          id: { not: userId },
+          OR: [
+            ...(cleanEmail ? [{ email: { equals: cleanEmail, mode: 'insensitive' as const } }] : []),
+            ...(cleanPhone ? [{ phone: cleanPhone }] : []),
+          ],
+        },
+        select: { id: true, email: true, phone: true },
+      });
+      if (conflict) {
+        return res.status(400).json({
+          message: 'Email or phone number is already registered to another account.',
+        });
+      }
+
       await prisma.user.update({
         where: { id: userId },
         data: {
-          phone: phone || undefined,
-          email: email || undefined,
+          phone: cleanPhone || undefined,
+          email: cleanEmail || undefined,
         },
       });
     }
@@ -103,8 +125,11 @@ export const updateProfile = async (req: Request, res: Response) => {
     publicProfileCache.invalidate(userId);
     authUserCache.clear();
     res.json(updatedProfile);
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === 'P2002') {
+      return res.status(400).json({ message: 'Email or phone number is already in use.' });
+    }
     console.error('Update profile error:', error);
-    res.status(500).json({ message: 'Internal server error', error });
+    res.status(500).json({ message: 'Internal server error' });
   }
 };

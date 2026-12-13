@@ -411,8 +411,8 @@ export const refresh = async (req: Request, res: Response) => {
       where: { id: decoded.id },
     });
 
-    if (!user) {
-      return res.status(401).json({ message: 'User not found' });
+    if (!user || !user.isVerified) {
+      return res.status(401).json({ message: 'User not found or unverified' });
     }
 
     const accessToken = jwt.sign(
