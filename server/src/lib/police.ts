@@ -55,13 +55,13 @@ export function getCachedPoliceSync(lat?: number | null, lng?: number | null): P
   return policeCache.get(getCacheKey(lat, lng));
 }
 
-async function queryNominatimPolice(lat: number, lng: number, radiusDeg: number): Promise<PoliceStationInfo[]> {
+async function queryNominatimPolice(lat: number, lng: number, radiusDeg: number, limit = 25): Promise<PoliceStationInfo[]> {
   const left = (lng - radiusDeg).toFixed(5);
   const right = (lng + radiusDeg).toFixed(5);
   const top = (lat + radiusDeg).toFixed(5);
   const bottom = (lat - radiusDeg).toFixed(5);
   const url =
-    `https://nominatim.openstreetmap.org/search?format=json&q=police&limit=12` +
+    `https://nominatim.openstreetmap.org/search?format=json&q=police&limit=${limit}` +
     `&bounded=1&viewbox=${left},${top},${right},${bottom}&extratags=1&addressdetails=1`;
 
   const res = await fetch(url, {
@@ -151,10 +151,10 @@ export async function findNearestPoliceStations(lat: number, lng: number): Promi
 
   let stations: PoliceStationInfo[] = [];
   try {
-    stations = await queryNominatimPolice(lat, lng, 0.08);
+    stations = await queryNominatimPolice(lat, lng, 0.06, 25);
     if (!stations.some((s) => s.phone)) {
-      const wider = await queryNominatimPolice(lat, lng, 0.16);
-      if (wider.length > 0) stations = wider;
+      const wider = await queryNominatimPolice(lat, lng, 0.14, 25);
+      if (wider.length > 0) stations = [...stations, ...wider];
     }
   } catch (e) {}
 
