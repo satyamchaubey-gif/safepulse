@@ -1148,6 +1148,19 @@
             </div>
           </div>
 
+          <!-- Nearest Region Police Station Card (User + Circle Shared) -->
+          <div class="card" id="home-police-card" style="border-color: rgba(59, 130, 246, 0.28); background: rgba(11, 18, 26, 0.86);">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+              <span style="font-size: 12px; font-weight: 800; color: #93C5FD; letter-spacing: 0.3px;">
+                🚓 Nearest Region Police
+              </span>
+              <span id="home-police-dist" class="badge badge-green" style="font-size: 10px;">Locating...</span>
+            </div>
+            <div id="home-police-body" style="font-size: 12px; color: var(--text-secondary); line-height: 1.45;">
+              Fetching nearest police station & contact for your current area...
+            </div>
+          </div>
+
           <!-- Quick 1-Tap Emergency Sharing ("Make the things done what we want to share") -->
           <div class="card" style="border-color: rgba(37, 211, 102, 0.3); background: rgba(37, 211, 102, 0.05);">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 10px;">
@@ -1485,6 +1498,16 @@
         </div>
         <div id="active-contacts-notified" style="display:flex; flex-direction:column; gap: 6px;">
           <!-- Dynamically filled -->
+        </div>
+      </div>
+
+      <div class="card" id="active-police-card" style="border-color: rgba(59, 130, 246, 0.38); background: rgba(11, 18, 26, 0.92);">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+          <span style="font-size: 12px; font-weight: 800; color: #93C5FD;">🚓 Nearest Police (Shared with Circle)</span>
+          <span id="active-police-dist" class="badge badge-green" style="font-size: 10px;">112 ERSS</span>
+        </div>
+        <div id="active-police-body" style="font-size: 12px; color: var(--text-secondary);">
+          Loading nearest region police station & contact...
         </div>
       </div>
 
@@ -2009,6 +2032,76 @@
     let simulationIndex = 0;
     let emergencyStreamTimer = null;
     let lastRadarPingAt = 0;
+    let nearestPoliceInfo = null;
+    let lastPoliceFetchLat = null;
+    let lastPoliceFetchLng = null;
+
+    function renderPoliceInfoCards() {
+      const info = nearestPoliceInfo;
+      const st = info?.nearest;
+      const phoneSt = (st && st.phone) ? st : info?.nearestWithPhone;
+
+      const targets = [
+        { distId: 'home-police-dist', bodyId: 'home-police-body' },
+        { distId: 'active-police-dist', bodyId: 'active-police-body' }
+      ];
+
+      targets.forEach(({ distId, bodyId }) => {
+        const distEl = document.getElementById(distId);
+        const bodyEl = document.getElementById(bodyId);
+        if (!bodyEl) return;
+
+        if (!st) {
+          if (distEl) distEl.innerText = '112 ERSS';
+          bodyEl.innerHTML = `
+            <div style="font-size:12px; color:var(--text-secondary);">
+              Unable to fetch local station yet. National Emergency: <b style="color:#FFF;">112 / 1091</b>
+            </div>
+          `;
+          return;
+        }
+
+        if (distEl) distEl.innerText = `${st.distanceKm} km away`;
+        const displayPhone = (phoneSt && phoneSt.phone) ? phoneSt.phone : '112 / 1091 (ERSS)';
+        const dialHref = (phoneSt && phoneSt.dialPhone) ? ('tel:' + phoneSt.dialPhone) : 'tel:112';
+        const phoneSub = (!st.phone && phoneSt && phoneSt.name !== st.name)
+          ? `Regional Station (${phoneSt.name}, ${phoneSt.distanceKm} km)`
+          : 'Station Helpline';
+
+        bodyEl.innerHTML = `
+          <div style="font-size:14px; font-weight:800; color:#FFF;">${st.name}</div>
+          <div style="font-size:11px; color:var(--text-secondary); margin-top:2px; margin-bottom:8px;">${st.address || ''}</div>
+          <div style="background:rgba(5,9,6,0.6); border:1px solid rgba(59,130,246,0.25); border-radius:10px; padding:7px 10px; margin-bottom:8px; display:flex; justify-content:space-between; align-items:center; gap:8px;">
+            <div>
+              <div style="font-size:10px; color:#93C5FD; font-weight:700;">${phoneSub}</div>
+              <div style="font-size:13px; color:#4ADE80; font-weight:800; font-variant-numeric:tabular-nums;">📞 ${displayPhone}</div>
+            </div>
+            <div style="display:flex; gap:6px; flex-shrink:0;">
+              <a href="${dialHref}" style="background:rgba(34,197,94,0.16); border:1px solid rgba(34,197,94,0.4); color:#4ADE80; border-radius:8px; padding:6px 9px; font-size:11px; font-weight:800; text-decoration:none;">Call</a>
+              <a href="${st.mapsUrl}" target="_blank" style="background:rgba(59,130,246,0.16); border:1px solid rgba(59,130,246,0.4); color:#93C5FD; border-radius:8px; padding:6px 9px; font-size:11px; font-weight:800; text-decoration:none;">Map</a>
+            </div>
+          </div>
+        `;
+      });
+    }
+
+    async function fetchNearestPolice(lat, lng, force = false) {
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return nearestPoliceInfo;
+      if (!force && nearestPoliceInfo && lastPoliceFetchLat !== null && lastPoliceFetchLng !== null) {
+        const moved = haversineMeters(lastPoliceFetchLat, lastPoliceFetchLng, lat, lng);
+        if (moved < 450) return nearestPoliceInfo;
+      }
+      lastPoliceFetchLat = lat;
+      lastPoliceFetchLng = lng;
+      try {
+        const res = await fetchWithTimeout(`/api/emergency/nearest-police?lat=${lat}&lng=${lng}`, {}, 7000);
+        if (res.ok) {
+          nearestPoliceInfo = await res.json();
+          renderPoliceInfoCards();
+        }
+      } catch (e) {}
+      return nearestPoliceInfo;
+    }
 
     // Simulation Path (Campus / Innovation Lab Waypoints)
     const simulationWaypoints = [
@@ -2266,6 +2359,7 @@
       currentLat = lat;
       currentLng = lng;
       if (accuracy) currentAccuracy = accuracy;
+      fetchNearestPolice(lat, lng).catch(() => {});
 
       const lastPt = appBreadcrumbPath[appBreadcrumbPath.length - 1];
       if (!lastPt || Math.abs(lastPt[0] - lat) > 0.000015 || Math.abs(lastPt[1] - lng) > 0.000015) {
@@ -3221,7 +3315,7 @@
       const notes = currentProfile?.medicalNotes || 'None';
       const mapsLink = `https://maps.google.com/?q=${currentLat.toFixed(6)},${currentLng.toFixed(6)}`;
 
-      return [
+      const lines = [
         `🚨 *URGENT EMERGENCY SOS — SafePulse*`,
         `${greeting}${relationPhrase} *${victimName}* ne abhi *SOS* dabaya hai aur unhe turant madad ki zaroorat hai!`,
         ``,
@@ -3229,10 +3323,27 @@
         `🛰️ *Live Tracking Map:* ${trackingUrl}`,
         `🔋 *Battery:* ${currentBattery}%`,
         `🩸 *Blood Group:* ${blood}`,
-        `🩺 *Medical Notes:* ${notes}`,
-        ``,
-        `⚠️ Please turant call karein ya live location par pahunchein (Emergency: 112).`
-      ].join('\n');
+        `🩺 *Medical Notes:* ${notes}`
+      ];
+
+      const primaryPolice = nearestPoliceInfo?.nearest;
+      const phonePolice = nearestPoliceInfo?.nearestWithPhone;
+      if (primaryPolice) {
+        lines.push(``);
+        lines.push(`🚓 *Nearest Police Station:* ${primaryPolice.name} (${primaryPolice.distanceKm} km away)`);
+        if (primaryPolice.phone) {
+          lines.push(`📞 *Station Phone:* ${primaryPolice.phone}`);
+        } else if (phonePolice?.phone) {
+          lines.push(`📞 *Regional Police Phone:* ${phonePolice.phone} (${phonePolice.name}, ${phonePolice.distanceKm} km)`);
+        } else {
+          lines.push(`📞 *Police Helpline:* 112 / 1091`);
+        }
+        lines.push(`🗺️ *Police Station Map:* ${primaryPolice.mapsUrl}`);
+      }
+
+      lines.push(``);
+      lines.push(`⚠️ Please turant call karein ya nearest police / 112 ko alert karein.`);
+      return lines.join('\n');
     }
 
     function openWhatsAppUrl(url, allowAnchorFallback = true) {
@@ -3352,6 +3463,7 @@
       emergencyStreamTimer = setInterval(streamLocationToBackend, 3000);
       document.getElementById('active-coords').innerText = currentLat.toFixed(5) + ', ' + currentLng.toFixed(5);
       updateBatteryUi();
+      renderPoliceInfoCards();
       document.getElementById('active-ping-time').innerText = 'Last ping: ' + new Date().toLocaleTimeString();
 
       const immediateTrackingUrl = getPublicAppOrigin() + getGuardianTrackerPath();
@@ -3393,6 +3505,10 @@
 
         if (!sosRes.ok) return;
         const sosData = await sosRes.json();
+        if (sosData.policeInfo) {
+          nearestPoliceInfo = sosData.policeInfo;
+          renderPoliceInfoCards();
+        }
         if (sosData.sessionId) {
           currentSessionId = sosData.sessionId;
           refreshGuardianLinks();
@@ -4433,6 +4549,7 @@
     }
 
     initCountryCodeSelects();
+    fetchNearestPolice(currentLat, currentLng).catch(() => {});
 
     // Run Startup Check on Page Load
     startupCheck();

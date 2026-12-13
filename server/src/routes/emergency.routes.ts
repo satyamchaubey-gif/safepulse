@@ -4,6 +4,7 @@ import { authenticate } from '../middleware/auth';
 
 const router = Router();
 
+router.get('/nearest-police', emergencyController.getNearestPolice);
 router.post('/instant-sos', authenticate, emergencyController.instantSos);
 router.post('/trigger', authenticate, emergencyController.triggerEmergency);
 router.post('/activate', emergencyController.activateEmergency);

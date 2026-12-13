@@ -41,4 +41,5 @@ export const checkinsCache = new MemoryCache<any[]>(30 * 60 * 1000);
 export const historyCache = new MemoryCache<any[]>(30 * 60 * 1000);
 export const activeEmergencyCache = new MemoryCache<{ active: any }>(15 * 60 * 1000);
 export const publicProfileCache = new MemoryCache<any>(30 * 60 * 1000);
+export const policeCache = new MemoryCache<any>(60 * 60 * 1000);
 export const authUserCache = new MemoryCache<any>(15 * 60 * 1000);

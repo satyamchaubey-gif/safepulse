@@ -311,6 +311,16 @@ app.get('/track/:sessionId', (req, res) => {
         </div>
       </div>
 
+      <div class="card" id="police-station-card" style="border-color: rgba(59, 130, 246, 0.35); background: #0B141A;">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
+          <span style="font-size: 12px; font-weight: 800; color: #93C5FD; letter-spacing: 0.4px;">🚓 NEAREST POLICE STATION</span>
+          <span id="police-dist-badge" style="font-size: 11px; font-weight: 700; color: #4ADE80;">Locating...</span>
+        </div>
+        <div id="police-station-body" style="font-size: 13px; color: var(--text-secondary); line-height: 1.45;">
+          Scanning nearest police station for this region...
+        </div>
+      </div>
+
       <div class="actions">
         <button id="follow-toggle-btn" class="btn btn-follow" onclick="toggleAutoFollow()">
           🎯 Auto-Follow Live Pin: ON
@@ -502,6 +512,36 @@ app.get('/track/:sessionId', (req, res) => {
           \`).join('');
         } else {
           notifsEl.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);">Radar active. Emergency alerts dispatch on SOS trigger.</div>';
+        }
+
+        const policeBodyEl = document.getElementById('police-station-body');
+        const policeBadgeEl = document.getElementById('police-dist-badge');
+        const pInfo = data.policeInfo;
+        if (policeBodyEl && pInfo) {
+          const st = pInfo.nearest;
+          const phoneSt = (st && st.phone) ? st : pInfo.nearestWithPhone;
+          if (st) {
+            policeBadgeEl.innerText = st.distanceKm + ' km away';
+            const callHref = (phoneSt && phoneSt.dialPhone) ? ('tel:' + phoneSt.dialPhone) : 'tel:112';
+            const phoneDisplay = (phoneSt && phoneSt.phone) ? phoneSt.phone : '112 / 1091 (ERSS)';
+            const phoneNote = (!st.phone && phoneSt && phoneSt.name !== st.name)
+              ? ('Regional Control (' + phoneSt.name + ')')
+              : 'Direct Station Contact';
+            policeBodyEl.innerHTML =
+              '<div style="font-size:15px;font-weight:800;color:#FFF;margin-bottom:3px;">' + st.name + '</div>' +
+              '<div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;">' + (st.address || 'Police Station in current region') + '</div>' +
+              '<div style="background:rgba(15,23,42,0.7);border:1px solid rgba(59,130,246,0.25);border-radius:10px;padding:8px 10px;margin-bottom:9px;">' +
+                '<div style="font-size:10px;color:#93C5FD;font-weight:700;">' + phoneNote + '</div>' +
+                '<div style="font-size:14px;font-weight:800;color:#4ADE80;margin-top:2px;">📞 ' + phoneDisplay + '</div>' +
+              '</div>' +
+              '<div style="display:flex;gap:8px;">' +
+                '<a href="' + callHref + '" class="btn btn-police" style="flex:1;padding:9px 10px;font-size:12px;">📞 Call Station</a>' +
+                '<a href="' + st.mapsUrl + '" target="_blank" class="btn btn-follow" style="flex:1;padding:9px 10px;font-size:12px;">🗺️ Station Map</a>' +
+              '</div>';
+          } else {
+            policeBadgeEl.innerText = '112 ERSS';
+            policeBodyEl.innerHTML = 'Regional police data unavailable. Dial <b>112</b> or <b>1091</b> for immediate dispatch.';
+          }
         }
 
       } catch (err) {

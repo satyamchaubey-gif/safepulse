@@ -10,6 +10,11 @@ import {
   profileCache,
   publicProfileCache,
 } from '../lib/cache';
+import {
+  findNearestPoliceStations,
+  getCachedPoliceSync,
+  PoliceLookupResult,
+} from '../lib/police';
 
 const SERVER_PORT = process.env.PORT || 3000;
 
@@ -50,6 +55,37 @@ function getPublicBaseUrl(req?: Request): string {
   return `http://localhost:${SERVER_PORT}`;
 }
 
+async function resolvePoliceWithTimeout(lat?: number, lng?: number, timeoutMs = 2200): Promise<PoliceLookupResult | null> {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+  const cached = getCachedPoliceSync(lat, lng);
+  if (cached) return cached;
+  try {
+    return await Promise.race([
+      findNearestPoliceStations(lat, lng),
+      new Promise<null>((resolve) => setTimeout(() => resolve(null), timeoutMs)),
+    ]);
+  } catch (e) {
+    return null;
+  }
+}
+
+export const getNearestPolice = async (req: Request, res: Response) => {
+  try {
+    const lat = parseFloat(String(req.query.lat || ''));
+    const lng = parseFloat(String(req.query.lng || ''));
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+      return res.status(400).json({ message: 'Valid lat and lng query parameters are required' });
+    }
+    const result = await findNearestPoliceStations(lat, lng);
+    res.json(result);
+  } catch (error) {
+    console.error('Nearest police lookup error:', error);
+    res.status(500).json({ message: 'Internal server error' });
+  }
+};
+
 function buildGuardianWhatsAppMessage(params: {
   victimName: string;
   contactName: string;
@@ -60,6 +96,7 @@ function buildGuardianWhatsAppMessage(params: {
   trackingLink: string;
   bloodGroup?: string | null;
   medicalNotes?: string | null;
+  policeInfo?: PoliceLookupResult | null;
 }): string {
   const rel = (params.relationship || '').toLowerCase();
   const isParent = /(mother|mom|father|dad|parent|maa|mummy|papa)/.test(rel);
@@ -68,7 +105,7 @@ function buildGuardianWhatsAppMessage(params: {
   const mapsLink =
     params.lat && params.lng ? `https://maps.google.com/?q=${params.lat},${params.lng}` : 'Location pending';
 
-  return [
+  const lines = [
     `🚨 *URGENT EMERGENCY SOS — SafePulse*`,
     `${greeting}${relationPhrase} *${params.victimName}* ne abhi *SOS* dabaya hai aur unhe turant madad ki zaroorat hai!`,
     ``,
@@ -77,16 +114,40 @@ function buildGuardianWhatsAppMessage(params: {
     `🔋 *Battery:* ${params.battery}%`,
     `🩸 *Blood Group:* ${params.bloodGroup || 'Not specified'}`,
     `🩺 *Medical Notes:* ${params.medicalNotes || 'None'}`,
-    ``,
-    `⚠️ Please turant call karein ya live location par pahunchein (Emergency: 112).`,
-  ].join('\n');
+  ];
+
+  const primaryPolice = params.policeInfo?.nearest;
+  const phonePolice = params.policeInfo?.nearestWithPhone;
+  if (primaryPolice) {
+    lines.push(``);
+    lines.push(`🚓 *Nearest Police Station:* ${primaryPolice.name} (${primaryPolice.distanceKm} km away)`);
+    if (primaryPolice.phone) {
+      lines.push(`📞 *Station Phone:* ${primaryPolice.phone}`);
+    } else if (phonePolice?.phone) {
+      lines.push(`📞 *Regional Police Phone:* ${phonePolice.phone} (${phonePolice.name}, ${phonePolice.distanceKm} km)`);
+    } else {
+      lines.push(`📞 *Police Helpline:* 112 / 1091`);
+    }
+    lines.push(`🗺️ *Police Station Map:* ${primaryPolice.mapsUrl}`);
+  }
+
+  lines.push(``);
+  lines.push(`⚠️ Please turant call karein ya nearest police / 112 ko alert karein.`);
+  return lines.join('\n');
 }
 
 // Helper to notify all emergency contacts and guardians using cached contacts + single batch insert
 async function notifyEmergencyContacts(
   session: any,
   user: any,
-  locationData?: { lat?: number; lng?: number; battery?: number; baseUrl?: string; contactsOverride?: any[] }
+  locationData?: {
+    lat?: number;
+    lng?: number;
+    battery?: number;
+    baseUrl?: string;
+    contactsOverride?: any[];
+    policeInfo?: PoliceLookupResult | null;
+  }
 ) {
   try {
     let contacts = locationData?.contactsOverride || contactsCache.get(session.userId);
@@ -106,6 +167,8 @@ async function notifyEmergencyContacts(
     const battery = locationData?.battery ?? session.batteryLevel ?? 85;
     const baseUrl = locationData?.baseUrl || `http://localhost:${SERVER_PORT}`;
     const trackingLink = `${baseUrl}/track/${session.id}`;
+    const policeInfo =
+      locationData?.policeInfo !== undefined ? locationData.policeInfo : await resolvePoliceWithTimeout(lat, lng, 1800);
 
     const now = new Date();
     const batchRows: any[] = [];
@@ -124,6 +187,7 @@ async function notifyEmergencyContacts(
         trackingLink,
         bloodGroup,
         medicalNotes,
+        policeInfo,
       });
 
       batchRows.push({
@@ -220,6 +284,7 @@ export const instantSos = async (req: AuthRequest, res: Response) => {
     const token = crypto.randomBytes(32).toString('hex');
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     const baseUrl = getPublicBaseUrl(req);
+    const policeInfo = await resolvePoliceWithTimeout(lat, lng, 2200);
 
     const [, notifications] = await Promise.all([
       prisma.emergencyAccessToken.create({
@@ -232,7 +297,7 @@ export const instantSos = async (req: AuthRequest, res: Response) => {
       notifyEmergencyContacts(
         session,
         { email: req.user.email, profile: profileObj },
-        { lat, lng, battery: session.batteryLevel ?? 85, baseUrl, contactsOverride: contacts }
+        { lat, lng, battery: session.batteryLevel ?? 85, baseUrl, contactsOverride: contacts, policeInfo }
       ),
     ]);
 
@@ -242,6 +307,7 @@ export const instantSos = async (req: AuthRequest, res: Response) => {
         ...session,
         notifications,
         trackingUrl,
+        policeInfo,
       },
     });
     historyCache.invalidate(userId);
@@ -251,6 +317,7 @@ export const instantSos = async (req: AuthRequest, res: Response) => {
       accessToken: token,
       session,
       trackingUrl,
+      policeInfo,
       notificationsDispatched: notifications.length,
       notifications,
     });
@@ -361,17 +428,24 @@ export const activateEmergency = async (req: Request, res: Response) => {
     }
 
     const baseUrl = getPublicBaseUrl(req);
+    const policeInfo = await resolvePoliceWithTimeout(
+      session.lastLatitude || undefined,
+      session.lastLongitude || undefined,
+      2200
+    );
     // Automatically notify parents & emergency contacts!
     const notifications = await notifyEmergencyContacts(session, session.user, {
       lat: session.lastLatitude || undefined,
       lng: session.lastLongitude || undefined,
       battery: session.batteryLevel || undefined,
       baseUrl,
+      policeInfo,
     });
 
     const payload = {
       session,
       trackingUrl: `${baseUrl}/track/${session.id}`,
+      policeInfo,
       notificationsDispatched: notifications.length,
       notifications,
     };
@@ -794,15 +868,20 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
       const radar = liveRadarStore.get(targetUserId);
 
       if (activeSess) {
-        const notifications = await prisma.notification.findMany({
-          where: { emergencySessionId: activeSess.id },
-          orderBy: { createdAt: 'desc' },
-        });
+        const activeLat = radar ? radar.latitude : activeSess.lastLatitude;
+        const activeLng = radar ? radar.longitude : activeSess.lastLongitude;
+        const [notifications, policeInfo] = await Promise.all([
+          prisma.notification.findMany({
+            where: { emergencySessionId: activeSess.id },
+            orderBy: { createdAt: 'desc' },
+          }),
+          resolvePoliceWithTimeout(activeLat || undefined, activeLng || undefined, 2500),
+        ]);
         return res.json({
           session: {
             ...activeSess,
-            lastLatitude: radar ? radar.latitude : activeSess.lastLatitude,
-            lastLongitude: radar ? radar.longitude : activeSess.lastLongitude,
+            lastLatitude: activeLat,
+            lastLongitude: activeLng,
             lastLocationAccuracy: radar ? radar.accuracy : activeSess.lastLocationAccuracy,
             lastLocationAt: radar ? radar.updatedAt : activeSess.lastLocationAt,
             batteryLevel: radar ? radar.batteryLevel : activeSess.batteryLevel,
@@ -811,16 +890,20 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
           profile: user.profile,
           locationUpdates: activeSess.locationUpdates.length > 0 ? activeSess.locationUpdates : (radar?.trail || []),
           notifications,
+          policeInfo,
         });
       }
 
       const fallbackLat = radar?.latitude ?? 28.5450;
       const fallbackLng = radar?.longitude ?? 77.1926;
-      const notifications = await prisma.notification.findMany({
-        where: { userId: targetUserId },
-        orderBy: { createdAt: 'desc' },
-        take: 10,
-      });
+      const [notifications, policeInfo] = await Promise.all([
+        prisma.notification.findMany({
+          where: { userId: targetUserId },
+          orderBy: { createdAt: 'desc' },
+          take: 10,
+        }),
+        resolvePoliceWithTimeout(fallbackLat, fallbackLng, 2500),
+      ]);
 
       return res.json({
         session: {
@@ -839,6 +922,7 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
         profile: user.profile,
         locationUpdates: radar?.trail || [{ latitude: fallbackLat, longitude: fallbackLng, timestamp: new Date().toISOString() }],
         notifications,
+        policeInfo,
       });
     }
 
@@ -909,10 +993,17 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
       }
     }
 
-    const notifications = await prisma.notification.findMany({
-      where: { emergencySessionId: session.id },
-      orderBy: { createdAt: 'desc' },
-    });
+    const [notifications, policeInfo] = await Promise.all([
+      prisma.notification.findMany({
+        where: { emergencySessionId: session.id },
+        orderBy: { createdAt: 'desc' },
+      }),
+      resolvePoliceWithTimeout(
+        mergedSession.lastLatitude ? Number(mergedSession.lastLatitude) : undefined,
+        mergedSession.lastLongitude ? Number(mergedSession.lastLongitude) : undefined,
+        2500
+      ),
+    ]);
 
     res.json({
       session: mergedSession,
@@ -920,6 +1011,7 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
       profile: session.user.profile,
       locationUpdates: mergedUpdates,
       notifications,
+      policeInfo,
     });
   } catch (error) {
     console.error('Get public emergency status error:', error);
