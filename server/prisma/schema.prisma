@@ -50,6 +50,30 @@ enum NotificationStatus {
   FAILED
 }
 
+enum ProviderType {
+  HOSPITAL
+  CLINIC
+  AMBULANCE
+}
+
+enum HospitalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum MedicalCaseStatus {
+  REQUESTED
+  ACCEPTED
+  EN_ROUTE
+  PATIENT_PICKED
+  AT_HOSPITAL
+  CLOSED
+  CANCELLED
+  REJECTED
+}
+
 model User {
   id                String    @id @default(uuid())
   email             String    @unique
@@ -64,6 +88,11 @@ model User {
   updatedAt         DateTime  @updatedAt
   lastLoginAt       DateTime?
 
+  // CareBridge medical identity: a self-issued SafeID (never raw Aadhaar) + how many
+  // times this user has been dispatched to a hospital, used to build the per-visit case code.
+  safeId            String?   @unique
+  medicalVisitCount Int       @default(0)
+
   profile       Profile?
   contacts      EmergencyContact[]
   devices       Device[]
@@ -74,6 +103,7 @@ model User {
 
   emergencySessions EmergencySession[]
   checkIns      CheckIn[]
+  medicalCases  MedicalCase[]
 }
 
 model Profile {
@@ -210,4 +240,100 @@ model EmergencyAccessToken {
   expiresAt          DateTime
   revokedAt          DateTime?
   createdAt          DateTime         @default(now())
+}
+
+// ──────────────────────────────────────────────────────────────────────────
+// CareBridge — closed network of verified medical partners (hospitals,
+// clinics, ambulance providers). Only APPROVED partners appear to users and
+// can receive medical emergencies. A super-admin approves each signup.
+// ──────────────────────────────────────────────────────────────────────────
+
+model Hospital {
+  id                     String         @id @default(uuid())
+  name                   String
+  providerType           ProviderType   @default(HOSPITAL)
+  email                  String         @unique
+  phone                  String
+  passwordHash           String
+  contactPerson          String?
+  licenseNumber          String?
+  address                String?
+  latitude               Float?
+  longitude              Float?
+  status                 HospitalStatus @default(PENDING)
+  isOnline               Boolean        @default(true) // accepting emergencies right now
+
+  // Live bed availability (managed by hospital staff)
+  totalBeds              Int            @default(0)
+  availableBeds          Int            @default(0)
+  icuTotal               Int            @default(0)
+  icuAvailable           Int            @default(0)
+  emergencyBeds          Int            @default(0)
+  emergencyBedsAvailable Int            @default(0)
+
+  // Ambulance capacity
+  hasAmbulance           Boolean        @default(false)
+  ambulanceCount         Int            @default(0)
+  ambulancesAvailable    Int            @default(0)
+
+  notes                  String?
+  rejectionReason        String?
+  approvedAt             DateTime?
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+
+  doctors                Doctor[]
+  cases                  MedicalCase[]
+
+  @@index([status])
+}
+
+model Doctor {
+  id          String   @id @default(uuid())
+  hospitalId  String
+  hospital    Hospital @relation(fields: [hospitalId], references: [id], onDelete: Cascade)
+  name        String
+  specialty   String?
+  isAvailable Boolean  @default(true)
+  shiftStart  String?  // e.g. "09:00"
+  shiftEnd    String?  // e.g. "17:00"
+  phone       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([hospitalId])
+}
+
+model MedicalCase {
+  id            String            @id @default(uuid())
+  caseCode      String            @unique // SafeID + per-visit letter, e.g. SP-7F3K9Q2-A
+  userId        String?
+  user          User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  hospitalId    String?
+  hospital      Hospital?         @relation(fields: [hospitalId], references: [id], onDelete: SetNull)
+  status        MedicalCaseStatus @default(REQUESTED)
+  emergencyType String? // ACCIDENT, CARDIAC, BREATHING, BLEEDING, OTHER
+  description   String?
+  latitude      Float?
+  longitude     Float?
+  distanceKm    Float?
+
+  // Patient snapshot handed to the hospital at dispatch time
+  patientName   String?
+  patientPhone  String?
+  bloodGroup    String?
+  medicalNotes  String?
+
+  requestedAt   DateTime          @default(now())
+  acceptedAt    DateTime?
+  enRouteAt     DateTime?
+  pickedAt      DateTime?
+  arrivedAt     DateTime?
+  closedAt      DateTime?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  @@index([hospitalId])
+  @@index([userId])
+  @@index([status])
 }

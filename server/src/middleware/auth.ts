@@ -48,3 +48,55 @@ export const authorize = (roles: string[]) => {
     next();
   };
 };
+
+// ── CareBridge: hospital partner & super-admin auth ──────────────────────────
+
+export interface HospitalRequest extends Request {
+  hospitalId?: string;
+}
+
+export interface AdminRequest extends Request {
+  adminEmail?: string;
+}
+
+export const authenticateHospital = (req: HospitalRequest, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Hospital authentication required' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default_secret') as {
+      hospitalId?: string;
+      type?: string;
+    };
+    if (decoded.type !== 'hospital' || !decoded.hospitalId) {
+      return res.status(403).json({ message: 'Not a hospital session' });
+    }
+    req.hospitalId = decoded.hospitalId;
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Invalid or expired hospital token' });
+  }
+};
+
+export const authenticateAdmin = (req: AdminRequest, res: Response, next: NextFunction) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    return res.status(401).json({ message: 'Admin authentication required' });
+  }
+  const token = authHeader.split(' ')[1];
+  try {
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'default_secret') as {
+      email?: string;
+      type?: string;
+    };
+    if (decoded.type !== 'admin') {
+      return res.status(403).json({ message: 'Not an admin session' });
+    }
+    req.adminEmail = decoded.email;
+    next();
+  } catch (error) {
+    return res.status(401).json({ message: 'Invalid or expired admin token' });
+  }
+};
