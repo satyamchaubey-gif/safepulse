@@ -12,6 +12,9 @@ import contactsRoutes from './routes/contacts.routes';
 import guardianRoutes from './routes/guardian.routes';
 import emergencyRoutes from './routes/emergency.routes';
 import checkinRoutes from './routes/checkin.routes';
+import hospitalRoutes from './routes/hospital.routes';
+import adminRoutes from './routes/admin.routes';
+import medicalRoutes from './routes/medical.routes';
 
 dotenv.config();
 
@@ -45,6 +48,23 @@ app.use('/api/contacts', contactsRoutes);
 app.use('/api/guardian', guardianRoutes);
 app.use('/api/emergency', emergencyRoutes);
 app.use('/api/checkins', checkinRoutes);
+app.use('/api/hospital', hospitalRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/medical', medicalRoutes);
+
+// CareBridge portals — clean URLs for the static dashboards in /public
+const sendPublicPage = (fileName: string) => (req: express.Request, res: express.Response) => {
+  const candidates = [
+    path.join(process.cwd(), 'public', fileName),
+    path.join(process.cwd(), 'server', 'public', fileName),
+    path.join(__dirname, '../public', fileName),
+  ];
+  const found = candidates.find((p) => fs.existsSync(p));
+  return found ? res.sendFile(found) : res.status(404).send('Page not found');
+};
+app.get('/hospital', sendPublicPage('hospital.html'));
+app.get('/admin', sendPublicPage('admin.html'));
+app.get('/care', sendPublicPage('care.html'));
 
 // Health check
 app.get('/health', (req, res) => {
@@ -629,7 +649,127 @@ async function ensureDemoUsersSeeded() {
   }
 }
 
+async function ensureDemoPartnersSeeded() {
+  try {
+    const count = await prisma.hospital.count();
+    if (count > 0) return;
+    console.log('🌱 Seeding CareBridge demo partner hospitals...');
+    const passwordHash = await bcrypt.hash('hospital123', 10);
+    await prisma.hospital.createMany({
+      data: [
+        {
+          name: 'Aarogya Multispeciality Hospital',
+          email: 'aarogya@carebridge.org',
+          phone: '+911123456780',
+          passwordHash,
+          providerType: 'HOSPITAL',
+          contactPerson: 'Dr. Meera Nair',
+          licenseNumber: 'DL-HOSP-10293',
+          address: 'Ring Road, South Campus, New Delhi 110021',
+          latitude: 28.5478,
+          longitude: 77.1955,
+          status: 'APPROVED',
+          approvedAt: new Date(),
+          isOnline: true,
+          totalBeds: 120,
+          availableBeds: 14,
+          icuTotal: 20,
+          icuAvailable: 3,
+          emergencyBeds: 15,
+          emergencyBedsAvailable: 5,
+          hasAmbulance: true,
+          ambulanceCount: 6,
+          ambulancesAvailable: 2,
+        },
+        {
+          name: 'LifeLine Emergency & Trauma Centre',
+          email: 'lifeline@carebridge.org',
+          phone: '+911126677880',
+          passwordHash,
+          providerType: 'HOSPITAL',
+          contactPerson: 'Dr. Arjun Rao',
+          licenseNumber: 'DL-HOSP-55821',
+          address: 'Outer Ring Road, Hauz Khas, New Delhi 110016',
+          latitude: 28.5494,
+          longitude: 77.2001,
+          status: 'APPROVED',
+          approvedAt: new Date(),
+          isOnline: true,
+          totalBeds: 80,
+          availableBeds: 6,
+          icuTotal: 12,
+          icuAvailable: 1,
+          emergencyBeds: 10,
+          emergencyBedsAvailable: 4,
+          hasAmbulance: true,
+          ambulanceCount: 4,
+          ambulancesAvailable: 1,
+        },
+        {
+          name: 'CityCare Clinic',
+          email: 'citycare@carebridge.org',
+          phone: '+911129988770',
+          passwordHash,
+          providerType: 'CLINIC',
+          contactPerson: 'Dr. Sana Khan',
+          address: 'Green Park Market, New Delhi 110016',
+          latitude: 28.5585,
+          longitude: 77.2066,
+          status: 'APPROVED',
+          approvedAt: new Date(),
+          isOnline: true,
+          totalBeds: 15,
+          availableBeds: 4,
+          emergencyBeds: 4,
+          emergencyBedsAvailable: 2,
+          hasAmbulance: false,
+        },
+        {
+          name: 'RapidResponse Ambulance Network',
+          email: 'rapid@carebridge.org',
+          phone: '+911100112233',
+          passwordHash,
+          providerType: 'AMBULANCE',
+          contactPerson: 'Vikram Singh',
+          address: 'Dispatch Hub, Saket, New Delhi 110017',
+          latitude: 28.5245,
+          longitude: 77.2066,
+          status: 'PENDING',
+          isOnline: true,
+          hasAmbulance: true,
+          ambulanceCount: 10,
+          ambulancesAvailable: 7,
+        },
+      ],
+    });
+
+    const aarogya = await prisma.hospital.findUnique({ where: { email: 'aarogya@carebridge.org' } });
+    if (aarogya) {
+      await prisma.doctor.createMany({
+        data: [
+          { hospitalId: aarogya.id, name: 'Dr. Meera Nair', specialty: 'Emergency Medicine', isAvailable: true, shiftStart: '08:00', shiftEnd: '20:00' },
+          { hospitalId: aarogya.id, name: 'Dr. Rohit Verma', specialty: 'Cardiology', isAvailable: true, shiftStart: '09:00', shiftEnd: '17:00' },
+          { hospitalId: aarogya.id, name: 'Dr. Kavya Iyer', specialty: 'Orthopaedics / Trauma', isAvailable: false, shiftStart: '20:00', shiftEnd: '08:00' },
+        ],
+      });
+    }
+    const lifeline = await prisma.hospital.findUnique({ where: { email: 'lifeline@carebridge.org' } });
+    if (lifeline) {
+      await prisma.doctor.createMany({
+        data: [
+          { hospitalId: lifeline.id, name: 'Dr. Arjun Rao', specialty: 'Trauma Surgery', isAvailable: true, shiftStart: '00:00', shiftEnd: '23:59' },
+          { hospitalId: lifeline.id, name: 'Dr. Neha Gupta', specialty: 'Critical Care', isAvailable: true, shiftStart: '08:00', shiftEnd: '20:00' },
+        ],
+      });
+    }
+    console.log('✅ CareBridge partner seed complete! (login: aarogya@carebridge.org / hospital123)');
+  } catch (err) {
+    console.error('CareBridge partner seed failed (DB may still be initializing):', err);
+  }
+}
+
 app.listen(PORT, () => {
   console.log(`🚀 SafePulse Guardian Backend running on http://localhost:${PORT}`);
   ensureDemoUsersSeeded();
+  ensureDemoPartnersSeeded();
 });

@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="color-scheme" content="dark" />
+<title>CareBridge Partner Portal — SafePulse</title>
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+<style>
+  @font-face{font-family:'Roboto';font-style:normal;font-weight:300 800;font-display:swap;src:url('/fonts/Roboto-Variable.woff2') format('woff2')}
+  :root{--bg:#070A09;--bg2:#0A0F0D;--card:#0E1512;--card2:#111A16;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+    --green:#10B981;--green2:#34D399;--green3:#6EE7B7;--glow:rgba(16,185,129,.35);--amber:#FBBF24;--red:#F87171;--red2:#EF4444;--txt:#ECFDF5;--txt2:#8CA398;--txt3:#5E7268}
+  *{box-sizing:border-box;margin:0;padding:0;font-family:'Roboto',system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  body{background:var(--bg);color:var(--txt);min-height:100vh;background-image:radial-gradient(1200px 500px at 50% -200px,rgba(16,185,129,.09),transparent 70%)}
+  .wrap{max-width:1040px;margin:0 auto;padding:20px 16px 80px}
+  header{display:flex;justify-content:space-between;align-items:center;margin:8px 0 22px;flex-wrap:wrap;gap:12px}
+  .brand{display:flex;align-items:center;gap:11px}
+  .logo{width:38px;height:38px;border-radius:11px;background:linear-gradient(145deg,#10B981,#047857);display:grid;place-items:center;box-shadow:0 6px 20px var(--glow),inset 0 1px 0 rgba(255,255,255,.25)}
+  .logo svg{width:20px;height:20px}
+  .brand b{font-size:18px;font-weight:800;letter-spacing:-.3px}
+  .brand span{display:block;font-size:11px;color:var(--txt2);font-weight:500;margin-top:-1px}
+  .navlink{color:var(--txt2);font-size:12.5px;text-decoration:none;font-weight:500}.navlink:hover{color:var(--green2)}
+  .card{background:linear-gradient(180deg,var(--card),var(--bg2));border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:16px;box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 20px 40px -24px rgba(0,0,0,.8)}
+  h2{font-size:20px;font-weight:800;letter-spacing:-.4px} h3{font-size:16px;font-weight:700;letter-spacing:-.2px}
+  .eyebrow{font-size:11px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--green2);margin-bottom:6px}
+  label{font-size:11px;font-weight:600;letter-spacing:.3px;color:var(--txt2);text-transform:uppercase}
+  input,select,textarea{width:100%;background:#070B09;border:1px solid var(--line);border-radius:12px;padding:12px 13px;color:var(--txt);font-size:14.5px;margin-top:7px;outline:none;transition:border .15s,box-shadow .15s}
+  input:focus,select:focus,textarea:focus{border-color:rgba(16,185,129,.5);box-shadow:0 0 0 3px rgba(16,185,129,.12)}
+  input::placeholder,textarea::placeholder{color:var(--txt3)}
+  .row{display:grid;gap:13px}@media(min-width:560px){.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:1fr 1fr 1fr}}
+  button{cursor:pointer;border:none;border-radius:12px;font-weight:700;font-size:14px;padding:12px 16px;transition:transform .12s,box-shadow .2s;font-family:inherit}
+  button:active{transform:translateY(1px)}
+  .btn-primary{background:linear-gradient(145deg,var(--green2),var(--green));color:#042016;width:100%;margin-top:14px;box-shadow:0 8px 24px -8px var(--glow)}
+  .btn-ghost{background:rgba(255,255,255,.03);color:var(--green3);border:1px solid var(--line2)}.btn-ghost:hover{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.3)}
+  .btn-sm{padding:9px 13px;font-size:13px;border-radius:10px}
+  .btn-red{background:rgba(239,68,68,.12);color:#FCA5A5;border:1px solid rgba(239,68,68,.3)}
+  .btn-green{background:rgba(16,185,129,.14);color:var(--green3);border:1px solid rgba(16,185,129,.35)}
+  .hint{font-size:12.5px;color:var(--txt2);line-height:1.55;margin-top:8px}
+  .err{color:#FCA5A5;font-size:13px;margin-top:10px;min-height:16px}
+  .ok{color:var(--green2);font-size:13px;margin-top:10px;min-height:16px}
+  .hidden{display:none}
+  .pill{display:inline-block;font-size:10px;font-weight:800;padding:5px 11px;border-radius:999px;text-transform:uppercase;letter-spacing:.5px}
+  .p-PENDING{background:rgba(251,191,36,.14);color:var(--amber);border:1px solid rgba(251,191,36,.3)}
+  .p-APPROVED{background:rgba(16,185,129,.14);color:var(--green3);border:1px solid rgba(16,185,129,.35)}
+  .p-REJECTED,.p-SUSPENDED{background:rgba(239,68,68,.12);color:#FCA5A5;border:1px solid rgba(239,68,68,.3)}
+  .switchline{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+  .toggle{font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;border:1px solid var(--line2);cursor:pointer;user-select:none}
+  .on{background:rgba(16,185,129,.14);color:var(--green3);border-color:rgba(16,185,129,.4)}
+  .off{background:rgba(148,163,184,.1);color:var(--txt2)}
+  .doc{display:flex;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-top:9px;background:var(--card2);gap:10px;flex-wrap:wrap}
+  .doc b{font-size:14px}
+  .case{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:11px;background:linear-gradient(180deg,var(--card2),var(--bg2))}
+  .case.urgent{border-color:rgba(239,68,68,.35);box-shadow:0 0 0 1px rgba(239,68,68,.1)}
+  .case h4{font-size:14.5px;font-weight:700}
+  .case .meta{font-size:12.5px;color:var(--txt2);line-height:1.6;margin-top:6px}
+  .cst{font-size:10px;font-weight:800;letter-spacing:.5px;padding:4px 10px;border-radius:999px;background:rgba(16,185,129,.14);color:var(--green3);border:1px solid rgba(16,185,129,.3)}
+  .stab{font-size:14px;font-weight:600;padding:11px 20px;border-radius:11px;color:var(--txt2);cursor:pointer;transition:all .18s}
+  .stab.active{background:linear-gradient(145deg,rgba(16,185,129,.18),rgba(16,185,129,.08));color:var(--green2);box-shadow:inset 0 0 0 1px rgba(16,185,129,.3)}
+  .switchtab{display:flex;gap:6px;background:var(--bg2);border:1px solid var(--line);padding:5px;border-radius:14px;margin-bottom:18px;max-width:440px}
+  .num{font-variant-numeric:tabular-nums;background:rgba(255,255,255,.06);padding:1px 7px;border-radius:6px}
+  .empty{text-align:center;padding:26px 10px;color:var(--txt2)}
+  .statbar{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .statbar .s{flex:1;min-width:90px;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:11px 12px;text-align:center}
+  .statbar .s b{display:block;font-size:20px;color:#fff;font-variant-numeric:tabular-nums}
+  .statbar .s span{font-size:10px;color:var(--txt2);text-transform:uppercase;letter-spacing:.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="logo"><svg viewBox="0 0 24 24" fill="none"><rect x="4" y="7" width="16" height="13" rx="2" stroke="#042016" stroke-width="1.6" fill="#042016"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7" stroke="#042016" stroke-width="1.6"/><path d="M12 11v5M9.5 13.5h5" stroke="#6EE7B7" stroke-width="1.7" stroke-linecap="round"/></svg></div>
+      <div><b>CareBridge</b><span>Partner Portal</span></div>
+    </div>
+    <a class="navlink" href="/care">User app&nbsp;→</a>
+  </header>
+
+  <!-- AUTH -->
+  <div id="auth-view">
+    <div class="switchtab">
+      <div class="stab active" id="tab-login" style="flex:1;text-align:center" onclick="authTab('login')">Sign in</div>
+      <div class="stab" id="tab-reg" style="flex:1;text-align:center" onclick="authTab('reg')">Register facility</div>
+    </div>
+
+    <div id="login-box" class="card" style="max-width:440px">
+      <div class="eyebrow">Welcome back</div>
+      <h2>Partner sign in</h2>
+      <div style="margin-top:14px"><label>Email</label><input id="l-email" placeholder="aarogya@carebridge.org" /></div>
+      <div style="margin-top:12px"><label>Password</label><input id="l-pass" type="password" placeholder="••••••••" /></div>
+      <button class="btn-primary" onclick="login()">Sign in</button>
+      <div class="err" id="login-err"></div>
+      <p class="hint" style="margin-top:12px;padding:10px 12px;background:rgba(255,255,255,.03);border-radius:10px;border:1px solid var(--line)">Demo: <b style="color:var(--green3)">aarogya@carebridge.org</b> / <b style="color:var(--green3)">hospital123</b></p>
+    </div>
+
+    <div id="reg-box" class="card hidden" style="max-width:660px">
+      <div class="eyebrow">Join the network</div>
+      <h2>Register your facility</h2>
+      <p class="hint">Reviewed by a SafePulse admin before you can receive emergencies.</p>
+      <div class="row two" style="margin-top:14px">
+        <div><label>Facility name *</label><input id="r-name" /></div>
+        <div><label>Type *</label><select id="r-type"><option value="HOSPITAL">Hospital</option><option value="CLINIC">Clinic</option><option value="AMBULANCE">Ambulance provider</option></select></div>
+      </div>
+      <div class="row two" style="margin-top:13px"><div><label>Email *</label><input id="r-email" /></div><div><label>Phone *</label><input id="r-phone" /></div></div>
+      <div class="row two" style="margin-top:13px"><div><label>Contact person</label><input id="r-contact" /></div><div><label>License number</label><input id="r-license" /></div></div>
+      <div style="margin-top:13px"><label>Address</label><input id="r-address" /></div>
+      <div class="row two" style="margin-top:13px"><div><label>Latitude</label><input id="r-lat" placeholder="28.5478" /></div><div><label>Longitude</label><input id="r-lng" placeholder="77.1955" /></div></div>
+      <button class="btn-ghost btn-sm" style="margin-top:11px;width:auto" onclick="useMyLocation()">📍 Use my current location</button>
+      <div style="margin-top:13px"><label>Password *</label><input id="r-pass" type="password" /></div>
+      <button class="btn-primary" onclick="register()">Submit for approval</button>
+      <div class="err" id="reg-err"></div><div class="ok" id="reg-ok"></div>
+    </div>
+  </div>
+
+  <!-- DASHBOARD -->
+  <div id="dash-view" class="hidden">
+    <div class="card" id="status-card"></div>
+
+    <div class="card">
+      <div class="switchline"><div><div class="eyebrow">Live capacity</div><h3>Beds & ambulances</h3></div><span class="toggle" id="online-toggle" onclick="toggleOnline()">● Online</span></div>
+      <div class="row three">
+        <div><label>Total beds</label><input id="f-totalBeds" type="number" min="0" /></div>
+        <div><label>Available beds</label><input id="f-availableBeds" type="number" min="0" /></div>
+        <div><label>Emergency beds free</label><input id="f-emergencyBedsAvailable" type="number" min="0" /></div>
+      </div>
+      <div class="row three" style="margin-top:13px">
+        <div><label>ICU total</label><input id="f-icuTotal" type="number" min="0" /></div>
+        <div><label>ICU available</label><input id="f-icuAvailable" type="number" min="0" /></div>
+        <div><label>Ambulances free</label><input id="f-ambulancesAvailable" type="number" min="0" /></div>
+      </div>
+      <button class="btn-primary" onclick="saveAvailability()">Update availability</button>
+      <div class="ok" id="avail-ok"></div>
+    </div>
+
+    <div class="card">
+      <div class="eyebrow">On duty</div><h3>Doctors</h3>
+      <div id="doctors"></div>
+      <div class="row three" style="margin-top:15px">
+        <div><label>Name</label><input id="d-name" /></div>
+        <div><label>Specialty</label><input id="d-spec" placeholder="Cardiology" /></div>
+        <div><label>Shift</label><input id="d-shift" placeholder="09:00-17:00" /></div>
+      </div>
+      <button class="btn-ghost btn-sm" style="margin-top:13px;width:auto" onclick="addDoctor()">+ Add doctor</button>
+      <div class="err" id="doc-err"></div>
+    </div>
+
+    <div class="card">
+      <div class="switchline"><div><div class="eyebrow">Dispatch queue</div><h3>Incoming emergency cases</h3></div><button class="btn-ghost btn-sm" style="width:auto" onclick="loadCases()">⟳ Refresh</button></div>
+      <div id="cases"></div>
+    </div>
+
+    <button class="btn-ghost" style="width:100%" onclick="logout()">Sign out</button>
+  </div>
+</div>
+
+<script>
+let token = localStorage.getItem('cb_hosp_token') || '';
+let me = null;
+async function api(path, opts={}){
+  const res = await fetch('/api/hospital'+path,{...opts,headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{}) ,...(opts.headers||{})}});
+  if(res.status===401||res.status===403){ logout(); throw new Error('Session expired — sign in again'); }
+  const data = await res.json().catch(()=>({})); if(!res.ok) throw new Error(data.message||'Request failed'); return data;
+}
+function authTab(t){
+  document.getElementById('tab-login').classList.toggle('active',t==='login');
+  document.getElementById('tab-reg').classList.toggle('active',t==='reg');
+  document.getElementById('login-box').classList.toggle('hidden',t!=='login');
+  document.getElementById('reg-box').classList.toggle('hidden',t!=='reg');
+}
+function useMyLocation(){ navigator.geolocation?.getCurrentPosition(p=>{document.getElementById('r-lat').value=p.coords.latitude.toFixed(5);document.getElementById('r-lng').value=p.coords.longitude.toFixed(5);},()=>alert('Could not get location')); }
+async function register(){
+  const err=document.getElementById('reg-err'),ok=document.getElementById('reg-ok'); err.textContent='';ok.textContent='';
+  const body={name:v('r-name'),providerType:v('r-type'),email:v('r-email'),phone:v('r-phone'),contactPerson:v('r-contact'),licenseNumber:v('r-license'),address:v('r-address'),latitude:v('r-lat'),longitude:v('r-lng'),password:v('r-pass')};
+  try{ await api('/register',{method:'POST',body:JSON.stringify(body)}); ok.textContent='✅ Submitted! An admin will approve you. You can sign in now to set up beds & doctors.'; authTab('login'); document.getElementById('l-email').value=body.email; }
+  catch(e){ err.textContent=e.message; }
+}
+async function login(){
+  const err=document.getElementById('login-err'); err.textContent='';
+  try{ const d=await api('/login',{method:'POST',body:JSON.stringify({email:v('l-email'),password:v('l-pass')})}); token=d.token; localStorage.setItem('cb_hosp_token',token); await showDash(); }
+  catch(e){ err.textContent=e.message; }
+}
+function logout(){ token='';me=null;localStorage.removeItem('cb_hosp_token');document.getElementById('dash-view').classList.add('hidden');document.getElementById('auth-view').classList.remove('hidden'); }
+async function showDash(){ document.getElementById('auth-view').classList.add('hidden');document.getElementById('dash-view').classList.remove('hidden'); await refreshMe(); loadCases(); }
+async function refreshMe(){
+  me = await api('/me');
+  const note = me.status==='APPROVED' ? 'Live in the network — users can see you and you can receive emergencies.'
+    : me.status==='PENDING' ? 'Pending admin approval. Configure everything now; you go live once approved.'
+    : me.status==='SUSPENDED' ? 'Suspended by admin — not currently receiving emergencies.' : 'Not approved. Contact the SafePulse admin.';
+  document.getElementById('status-card').innerHTML=`<div class="switchline" style="margin:0"><div><h2>${esc(me.name)}</h2><p class="hint" style="margin-top:3px">${esc(me.providerType)} · ${esc(me.email)} · ${esc(me.phone)}</p></div><span class="pill p-${me.status}">${me.status}</span></div>
+    <p class="hint">${note}</p>
+    <div class="statbar"><div class="s"><b>${me.availableBeds}</b><span>Beds free</span></div><div class="s"><b>${me.icuAvailable}</b><span>ICU free</span></div><div class="s"><b>${me.ambulancesAvailable}</b><span>Ambulances</span></div><div class="s"><b>${(me.doctors||[]).filter(d=>d.isAvailable).length}</b><span>Doctors on duty</span></div></div>`;
+  ['totalBeds','availableBeds','emergencyBedsAvailable','icuTotal','icuAvailable','ambulancesAvailable'].forEach(k=>{document.getElementById('f-'+k).value=me[k]??0;});
+  const t=document.getElementById('online-toggle'); t.className='toggle '+(me.isOnline?'on':'off'); t.textContent=me.isOnline?'● Online':'● Offline';
+  renderDoctors();
+}
+async function toggleOnline(){ try{ me=await api('/availability',{method:'PUT',body:JSON.stringify({isOnline:!me.isOnline})}); refreshMe(); }catch(e){alert(e.message);} }
+async function saveAvailability(){
+  const ok=document.getElementById('avail-ok'); ok.textContent='';
+  const body={}; ['totalBeds','availableBeds','emergencyBedsAvailable','icuTotal','icuAvailable','ambulancesAvailable'].forEach(k=>body[k]=document.getElementById('f-'+k).value);
+  try{ me=await api('/availability',{method:'PUT',body:JSON.stringify(body)}); ok.textContent='✅ Updated — users now see these numbers live.'; refreshMe(); }catch(e){alert(e.message);}
+}
+function renderDoctors(){
+  const el=document.getElementById('doctors'); const docs=me.doctors||[];
+  if(!docs.length){ el.innerHTML='<p class="hint">No doctors added yet.</p>'; return; }
+  el.innerHTML=docs.map(d=>`<div class="doc"><div><b>${esc(d.name)}</b> <span class="hint" style="margin:0">${esc(d.specialty||'')} ${d.shiftStart?('· '+esc(d.shiftStart)+'–'+esc(d.shiftEnd||'')):''}</span></div>
+    <div style="display:flex;gap:7px"><button class="btn-sm ${d.isAvailable?'btn-green':'btn-red'}" onclick="toggleDoc('${d.id}',${!d.isAvailable})">${d.isAvailable?'● Available':'○ Off duty'}</button>
+    <button class="btn-sm btn-red" onclick="delDoc('${d.id}')">Remove</button></div></div>`).join('');
+}
+async function addDoctor(){
+  const err=document.getElementById('doc-err'); err.textContent='';
+  const name=v('d-name'); if(!name){err.textContent='Enter a doctor name';return;}
+  const shift=v('d-shift').split('-');
+  try{ await api('/doctors',{method:'POST',body:JSON.stringify({name,specialty:v('d-spec'),shiftStart:shift[0]?.trim(),shiftEnd:shift[1]?.trim()})}); ['d-name','d-spec','d-shift'].forEach(i=>document.getElementById(i).value=''); await refreshMe(); }
+  catch(e){ err.textContent=e.message; }
+}
+async function toggleDoc(id,val){ try{ await api('/doctors/'+id,{method:'PUT',body:JSON.stringify({isAvailable:val})}); await refreshMe(); }catch(e){alert(e.message);} }
+async function delDoc(id){ if(!confirm('Remove this doctor?'))return; try{ await api('/doctors/'+id,{method:'DELETE'}); await refreshMe(); }catch(e){alert(e.message);} }
+const NEXT={REQUESTED:['accept','reject'],ACCEPTED:['enroute','reject'],EN_ROUTE:['picked'],PATIENT_PICKED:['arrived'],AT_HOSPITAL:['close']};
+const LABEL={accept:'Accept',reject:'Reject',enroute:'Dispatch ambulance',picked:'Patient picked up',arrived:'Arrived at hospital',close:'Close case'};
+async function loadCases(){
+  const el=document.getElementById('cases');
+  try{ const cases=await api('/cases'); if(!cases.length){el.innerHTML='<div class="empty">No cases yet. Trigger a medical SOS from the user app to see it arrive here.</div>';return;}
+    el.innerHTML=cases.map(c=>{
+      const urgent=['REQUESTED','ACCEPTED','EN_ROUTE'].includes(c.status);
+      const acts=(NEXT[c.status]||[]).map(a=>`<button class="btn-sm ${a==='reject'?'btn-red':'btn-green'}" onclick="caseAct('${c.id}','${a}')">${LABEL[a]}</button>`).join(' ');
+      const maps=(c.latitude!=null)?`<a class="navlink" href="https://maps.google.com/?q=${c.latitude},${c.longitude}" target="_blank">Open location ↗</a>`:'';
+      return `<div class="case ${urgent?'urgent':''}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:center"><h4>${esc(c.emergencyType||'MEDICAL')} &nbsp;<span class="num">${esc(c.caseCode)}</span></h4><span class="cst">${c.status}</span></div>
+      <div class="meta">👤 ${esc(c.patientName||'Unknown')} &nbsp;·&nbsp; 🩸 ${esc(c.bloodGroup||'—')} &nbsp;·&nbsp; 📞 ${esc(c.patientPhone||'—')}<br>📝 ${esc(c.medicalNotes||'No medical notes')}<br>${esc(c.description||'')} ${c.distanceKm!=null?('· '+c.distanceKm+' km away'):''} ${maps}<br><span style="color:var(--txt3)">Requested ${new Date(c.requestedAt).toLocaleString()}</span></div>
+      <div style="margin-top:11px;display:flex;gap:8px;flex-wrap:wrap">${acts}</div></div>`;
+    }).join('');
+  }catch(e){ el.innerHTML='<p class="err">'+e.message+'</p>'; }
+}
+async function caseAct(id,action){ try{ await api('/cases/'+id+'/'+action,{method:'POST'}); loadCases(); }catch(e){alert(e.message);} }
+function v(id){return document.getElementById(id).value.trim();}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+if(token) showDash().catch(()=>logout());
+</script>
+</body>
+</html>
