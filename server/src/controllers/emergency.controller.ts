@@ -926,26 +926,7 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
       });
     }
 
-    let session = null;
-    if (sessionId === 'demo') {
-      session = await prisma.emergencySession.findFirst({
-        orderBy: { startedAt: 'desc' },
-        include: {
-          user: {
-            select: {
-              id: true,
-              email: true,
-              phone: true,
-              profile: true,
-            },
-          },
-          locationUpdates: {
-            orderBy: { timestamp: 'asc' },
-          },
-        },
-      });
-    } else {
-      session = await prisma.emergencySession.findUnique({
+    const session = await prisma.emergencySession.findUnique({
         where: { id: sessionId },
         include: {
           user: {
@@ -960,8 +941,7 @@ export const getPublicEmergencyStatus = async (req: Request, res: Response) => {
             orderBy: { timestamp: 'asc' },
           },
         },
-      });
-    }
+    });
 
     if (!session) {
       return res.status(404).json({ message: 'Emergency session not found' });

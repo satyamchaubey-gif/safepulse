@@ -102,9 +102,15 @@ app.get('/track/:sessionId', (req, res) => {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="color-scheme" content="dark">
-  <title>SafePulse Live Guardian Tracker</title>
-  <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ECEEF1" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121418" media="(prefers-color-scheme: dark)">
+  <title>SafePulse live location</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anek+Latin:wdth,wght@75..125,300..800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/tokens.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
@@ -115,263 +121,201 @@ app.get('/track/:sessionId', (req, res) => {
       font-display: swap;
       src: url('/fonts/Roboto-Variable.woff2') format('woff2');
     }
-    :root {
-      color-scheme: dark;
-      --bg-base: #0B0D0E;
-      --bg-panel: #111417;
-      --bg-card: #14171A;
-      --border-green: rgba(255, 255, 255, 0.09);
-      --accent-green: #22C55E;
-      --accent-green-text: #4ADE80;
-      --accent-danger: #EF4444;
-      --text-primary: #F3F4F6;
-      --text-secondary: #9CA3AF;
-    }
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Roboto', system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important; -webkit-font-smoothing: antialiased; }
-    body { background: var(--bg-base); color: var(--text-primary); min-height: 100vh; display: flex; flex-direction: column; }
+    /* Colours, type, spacing and corners come from /tokens.css */
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+    html, body, button, a { font-family: var(--font); }
+    body { background: var(--concrete); color: var(--tar); min-height: 100vh; font-size: var(--fs-base); line-height: 1.45; display: flex; flex-direction: column; }
+    :focus-visible { outline: 2px solid var(--tar); outline-offset: 2px; border-radius: var(--r-xs); }
 
-    .emergency-banner {
-      background: #14171A;
-      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    /* Status band: white while sharing, solid siren red during an SOS */
+    .band {
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
       padding: 14px 22px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
       flex-wrap: wrap;
-      gap: 10px;
-      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
     }
-    .emergency-banner.is-sos {
-      background: linear-gradient(90deg, #DC2626, #991B1B);
-      border-bottom-color: rgba(248, 113, 113, 0.5);
-      animation: pulseAlert 2s infinite;
-    }
-    @keyframes pulseAlert {
-      0% { opacity: 1; }
-      50% { opacity: 0.9; }
-      100% { opacity: 1; }
-    }
-    .emergency-title { font-size: 18px; font-weight: 800; letter-spacing: 0.4px; display: flex; align-items: center; gap: 10px; }
-    .live-badge {
-      background: rgba(34, 197, 94, 0.18); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.45);
-      font-size: 11px; font-weight: 800; padding: 4px 10px; border-radius: 9999px;
-      text-transform: uppercase; letter-spacing: 0.8px;
-    }
-    .emergency-banner.is-sos .live-badge {
-      background: #FFFFFF; color: #DC2626; border-color: #FFFFFF;
-    }
+    .band-brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: var(--fs-base); }
+    .band-brand img { width: 26px; height: 26px; display: block; }
+    .band-status { flex: 1 1 260px; }
+    .band-status h1 { font-size: var(--fs-lg); line-height: 1.15; font-weight: 750; letter-spacing: -0.015em; }
+    .band-status p { font-size: var(--fs-sm); color: var(--text-2); margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .band.is-sos { background: var(--siren); border-bottom-color: var(--siren-deep); color: #FFFFFF; }
+    .band.is-sos .band-status p { color: rgba(255, 255, 255, 0.9); }
+    .band.is-sos .band-brand img { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.6); border-radius: var(--r-xs); }
+    .live-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--safe); margin-right: 8px; vertical-align: 2px; }
+    .band.is-sos .live-dot { background: #FFFFFF; animation: blink 1.4s ease-in-out infinite; }
+    @keyframes blink { 50% { opacity: 0.3; } }
 
-    .main-container {
+    /* Layout: details column + map. On phones: person and calls, then map, then details */
+    .layout {
+      flex: 1;
       display: grid;
       grid-template-columns: 380px 1fr;
-      flex: 1;
-      height: calc(100vh - 60px);
+      grid-template-areas: "who map" "info map";
+      grid-template-rows: auto 1fr;
+      min-height: 0;
+    }
+    .who { grid-area: who; }
+    .info { grid-area: info; overflow-y: auto; }
+    .map-wrap { grid-area: map; position: relative; min-height: 420px; border-left: 1px solid var(--line); }
+    .who, .info { background: var(--concrete); padding: 18px 20px 0 20px; }
+    .info { padding-bottom: 28px; }
+    /* Desktop: the page is the viewport; only the details column scrolls */
+    @media (min-width: 861px) {
+      html, body { height: 100%; }
+      body { overflow: hidden; }
+      .layout { overflow: hidden; }
     }
     @media (max-width: 860px) {
-      .main-container { grid-template-columns: 1fr; height: auto; }
-      #map { height: 420px !important; }
+      .layout { grid-template-columns: 1fr; grid-template-areas: "who" "map" "info"; grid-template-rows: auto; }
+      .map-wrap { height: 58vh; min-height: 320px; border-left: none; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .who { padding-bottom: 16px; }
+      .info { padding-top: 16px; }
     }
 
-    .sidebar {
-      background: var(--bg-panel);
-      border-right: 1px solid var(--border-green);
-      padding: 20px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .card {
-      background: var(--bg-card);
-      border: 1px solid var(--border-green);
-      border-radius: 16px;
-      padding: 16px;
-    }
-
-    .person-header {
-      display: flex;
-      align-items: center;
-      gap: 14px;
-      margin-bottom: 12px;
-    }
+    .person { display: flex; align-items: center; gap: 14px; }
     .avatar {
-      width: 52px; height: 52px; border-radius: 50%;
-      background: linear-gradient(135deg, #16A34A, #059669); display: flex; align-items: center; justify-content: center;
-      font-size: 22px; font-weight: 800; color: #FFF; border: 2px solid #4ADE80;
+      width: 56px; height: 56px; border-radius: 50%;
+      background: var(--paper); border: 1.5px solid var(--line-strong);
+      display: flex; align-items: center; justify-content: center;
+      font-size: var(--fs-lg); font-weight: 700; overflow: hidden; flex-shrink: 0;
     }
-    .person-name { font-size: 19px; font-weight: 700; color: #FFF; }
-    .person-role { font-size: 13px; color: #86EFAC; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .person-name { font-size: var(--fs-lg); font-weight: 700; line-height: 1.2; }
+    .person-sub { font-size: var(--fs-sm); color: var(--text-2); font-variant-numeric: tabular-nums; }
 
-    .detail-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      padding: 8px 0;
-      border-bottom: 1px solid rgba(34, 197, 94, 0.12);
-      font-size: 13px;
-    }
-    .detail-row:last-child { border-bottom: none; }
-    .detail-label { color: var(--text-secondary); }
-    .detail-val { font-weight: 600; color: var(--text-primary); }
-
-    .status-pill {
-      display: inline-block;
-      padding: 4px 11px;
-      border-radius: 9999px;
-      font-weight: 800;
-      font-size: 11px;
-    }
-    .status-ACTIVE, .status-ACTIVATING { background: rgba(239, 68, 68, 0.2); color: #FCA5A5; border: 1px solid rgba(239, 68, 68, 0.45); }
-    .status-LIVE_RADAR { background: rgba(34, 197, 94, 0.18); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.45); }
-    .status-RESOLVED { background: rgba(16, 185, 129, 0.18); color: #6EE7B7; border: 1px solid rgba(16, 185, 129, 0.4); }
-    .status-CANCELLED { background: rgba(156, 163, 175, 0.15); color: #D1D5DB; }
-
-    .actions { display: flex; flex-direction: column; gap: 9px; }
+    .calls { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 16px; }
     .btn {
       display: flex; align-items: center; justify-content: center; gap: 8px;
-      padding: 13px 16px; border-radius: 12px; text-decoration: none;
-      font-weight: 700; font-size: 14px; cursor: pointer; border: none;
-      transition: transform 0.15s, opacity 0.15s;
+      min-height: 46px; padding: 11px 14px; border-radius: var(--r-control);
+      font-size: var(--fs-base); font-weight: 600; text-decoration: none; cursor: pointer;
+      border: 1px solid var(--line-strong); background: var(--paper); color: var(--tar);
+      transition: background-color 0.15s ease;
     }
-    .btn:active { transform: scale(0.98); }
-    .btn-call { background: #DC2626; color: #FFF; }
-    .btn-police { background: #14532D; color: #DCFCE7; border: 1px solid rgba(34, 197, 94, 0.4); }
-    .btn-maps { background: linear-gradient(135deg, #22C55E, #16A34A); color: #031208; }
-    .btn-follow { background: #0D1912; color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .btn:hover { background: var(--paper-2); }
+    .btn:active { transform: translateY(1px); }
+    .btn-call { background: var(--inverse); border-color: var(--inverse); color: var(--on-inverse); }
+    .btn-call:hover { background: var(--inverse-hover); }
+    body.is-sos .btn-call { background: var(--siren); border-color: var(--siren-deep); box-shadow: 0 2px 0 var(--siren-deep); }
+    body.is-sos .btn-call:hover { background: var(--siren-deep); }
+    .btn-wa { background: var(--wa); border-color: var(--wa-hover); color: var(--wa-ink); }
+    .btn-wa:hover { background: var(--wa-hover); }
+    .btn-wide { grid-column: 1 / -1; }
+    .btn svg { width: 17px; height: 17px; flex-shrink: 0; }
 
-    .notif-item {
-      font-size: 12px;
-      background: #0A140E;
-      border-left: 3px solid #22C55E;
-      padding: 10px 12px;
-      border-radius: 8px;
-      margin-top: 8px;
-      line-height: 1.4;
-    }
-    .notif-time { font-size: 11px; color: #86EFAC; margin-top: 4px; }
+    .group { background: var(--paper); border: 1px solid var(--line); border-radius: var(--r-group); margin-bottom: 14px; overflow: hidden; }
+    .group h2 { font-size: var(--fs-md); font-weight: 650; padding: 14px 16px 4px 16px; }
+    .group-body { padding: 6px 16px 14px 16px; font-size: var(--fs-sm); color: var(--text-2); }
 
-    #map {
-      height: 100%;
-      width: 100%;
-      background: #050806;
-    }
-    #map .leaflet-tile-pane {
-      filter: invert(95%) hue-rotate(180deg) brightness(92%) contrast(92%);
-    }
+    dl.facts { padding: 4px 16px 6px 16px; }
+    .fact { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 9px 0; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+    .fact:first-child { border-top: none; }
+    .fact dt { color: var(--text-2); flex-shrink: 0; }
+    .fact dd { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+    .fact dd.is-medical { color: var(--siren-deep); font-weight: 600; }
 
+    .police-name { font-size: var(--fs-md); font-weight: 650; color: var(--tar); }
+    .police-addr { font-size: var(--fs-sm); color: var(--text-2); margin-top: 2px; }
+    .police-phone { margin-top: 10px; font-size: var(--fs-sm); color: var(--text-2); }
+    .police-phone b { display: block; font-size: var(--fs-md); font-weight: 650; color: var(--tar); font-variant-numeric: tabular-nums; margin-top: 2px; }
+    .police-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+    .police-actions .btn { min-height: 40px; font-size: var(--fs-sm); }
+
+    .log-item { padding: 10px 0; border-top: 1px solid var(--line); color: var(--tar); }
+    .log-item:first-child { border-top: none; }
+    .log-time { font-size: var(--fs-xs); color: var(--text-3); margin-top: 2px; font-variant-numeric: tabular-nums; }
+
+    #map { position: absolute; inset: 0; background: var(--paper-2); }
+    #map .leaflet-tile-pane { filter: var(--map-filter); }
     .leaflet-control-attribution { display: none !important; }
-    @keyframes ripple {
-      0% { transform: scale(0.6); opacity: 1; }
-      100% { transform: scale(2.4); opacity: 0; }
+    .leaflet-bar a { color: var(--tar) !important; background: var(--paper) !important; border-color: var(--line) !important; }
+    .follow-btn {
+      position: absolute; right: 12px; bottom: 12px; z-index: 500;
+      min-height: 38px; padding: 8px 12px; border-radius: var(--r-sm);
+      background: var(--paper); border: 1px solid var(--line-strong); color: var(--tar);
+      font-size: var(--fs-sm); font-weight: 600; cursor: pointer;
+      box-shadow: 0 2px 6px rgba(27, 31, 39, 0.15);
+    }
+    .follow-btn[aria-pressed="true"] { background: var(--rickshaw); border-color: var(--rickshaw-edge); color: var(--on-rickshaw); }
+
+    .pin { position: relative; width: 20px; height: 20px; border-radius: 50%; border: 3px solid var(--paper); box-shadow: 0 1px 4px rgba(27, 31, 39, 0.45); }
+    .pin::after { content: ''; position: absolute; inset: -9px; border-radius: 50%; background: currentColor; opacity: 0.3; animation: ring 1.6s ease-out infinite; }
+    @keyframes ring { from { transform: scale(0.5); opacity: 0.45; } to { transform: scale(1.6); opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
     }
   </style>
 </head>
 <body>
 
-  <div class="emergency-banner" id="top-banner">
-    <div class="emergency-title">
-      <img src="/shield-icon.png" alt="SafePulse" style="width:28px; height:28px; border-radius:8px; object-fit:cover;">
-      <span>SAFEPULSE GUARDIAN TRACKER</span>
-      <span class="live-badge" id="live-badge">LIVE RADAR</span>
+  <header class="band" id="top-banner">
+    <div class="band-brand"><img src="/mark.svg" alt="">SafePulse</div>
+    <div class="band-status">
+      <h1 id="status-headline">Loading location…</h1>
+      <p><span class="live-dot" aria-hidden="true"></span><span id="last-update">Connecting…</span></p>
     </div>
-    <div style="display:flex; align-items:center; gap: 12px;">
-      <span id="trail-count" style="font-size:12px; font-weight:700; color:#BBF7D0;">0 pts traced</span>
-      <span id="last-update" style="font-size: 13px; font-weight: 600;">Connecting...</span>
-    </div>
-  </div>
+  </header>
 
-  <div class="main-container">
-    <div class="sidebar">
-      
-      <div class="card">
-        <div class="person-header">
-          <div class="avatar" id="avatar">P</div>
-          <div>
-            <div class="person-name" id="user-name">Loading Member Info...</div>
-            <div class="person-role" id="user-phone">SafePulse Protected Member</div>
-          </div>
-        </div>
-
-        <div class="detail-row">
-          <span class="detail-label">Tracking Status</span>
-          <span class="status-pill status-LIVE_RADAR" id="session-status">CONNECTING</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Blood Group</span>
-          <span class="detail-val" id="blood-group">Unknown</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Phone Number</span>
-          <span class="detail-val" id="victim-phone">--</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">WhatsApp</span>
-          <span class="detail-val" id="victim-whatsapp" style="color: #4ADE80; font-weight: 700;">--</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Home / Campus</span>
-          <span class="detail-val" id="victim-address" style="font-size: 12px; max-width: 200px; text-align: right;">--</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Medical Notes</span>
-          <span class="detail-val" id="victim-medical" style="font-size: 12px; color: #FBBF24; max-width: 200px; text-align: right;">--</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Battery Level</span>
-          <span class="detail-val" id="battery-level">--%</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">GPS Accuracy</span>
-          <span class="detail-val" id="gps-accuracy" style="color: #4ADE80;">±--m</span>
-        </div>
-        <div class="detail-row">
-          <span class="detail-label">Live Coordinates</span>
-          <span class="detail-val" id="coords" style="font-family: monospace;">--</span>
+  <main class="layout">
+    <section class="who" aria-label="Person">
+      <div class="person">
+        <div class="avatar" id="avatar">?</div>
+        <div>
+          <div class="person-name" id="user-name">Loading…</div>
+          <div class="person-sub" id="user-phone"></div>
         </div>
       </div>
-
-      <div class="card" id="police-station-card">
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 6px;">
-          <span style="font-size: 12px; font-weight: 700; color: #E5E7EB;">Nearby Police Station</span>
-          <span id="police-dist-badge" style="font-size: 11px; font-weight: 600; color: #4ADE80;">Locating...</span>
-        </div>
-        <div id="police-station-body" style="font-size: 13px; color: var(--text-secondary); line-height: 1.45;">
-          Finding nearest police station for this location...
-        </div>
-      </div>
-
-      <div class="actions">
-        <button id="follow-toggle-btn" class="btn btn-follow" onclick="toggleAutoFollow()">
-          Auto-Follow Pin: ON
-        </button>
+      <div class="calls">
         <a id="call-victim-btn" href="#" class="btn btn-call">
-          Call Member
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+          <span id="call-victim-label">Call</span>
         </a>
-        <a id="whatsapp-victim-btn" href="#" target="_blank" class="btn" style="background:#25D366; color:#031208;">
-          Message on WhatsApp
+        <a id="whatsapp-victim-btn" href="#" target="_blank" rel="noopener" class="btn btn-wa">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+          WhatsApp
         </a>
-        <a href="tel:112" class="btn btn-police">
-          Call Police (112)
-        </a>
-        <a id="gmaps-btn" href="#" target="_blank" class="btn btn-maps">
-          Open in Google Maps
-        </a>
+        <a href="tel:112" class="btn">Call police, 112</a>
+        <a id="gmaps-btn" href="#" target="_blank" rel="noopener" class="btn">Google Maps</a>
       </div>
+    </section>
 
-      <div class="card">
-        <div style="font-size: 13px; font-weight: 700; color: #E5E7EB; margin-bottom: 8px;">
-          Alert Log
-        </div>
-        <div id="notifications-list">
-          <div style="font-size: 13px; color: var(--text-secondary);">Fetching alert logs...</div>
-        </div>
-      </div>
-
+    <div class="map-wrap">
+      <div id="map" role="region" aria-label="Map of live location"></div>
+      <button type="button" id="follow-toggle-btn" class="follow-btn" aria-pressed="true" onclick="toggleAutoFollow()">Following</button>
     </div>
 
-    <div id="map"></div>
-  </div>
+    <section class="info" aria-label="Details">
+      <div class="group">
+        <dl class="facts">
+          <div class="fact"><dt>Status</dt><dd id="session-status">Connecting</dd></div>
+          <div class="fact"><dt>Blood group</dt><dd id="blood-group">Not set</dd></div>
+          <div class="fact"><dt>Medical notes</dt><dd id="victim-medical" class="is-medical">None</dd></div>
+          <div class="fact"><dt>Battery</dt><dd id="battery-level">–</dd></div>
+          <div class="fact"><dt>Accuracy</dt><dd id="gps-accuracy">–</dd></div>
+          <div class="fact"><dt>Coordinates</dt><dd id="coords">–</dd></div>
+          <div class="fact"><dt>Phone</dt><dd id="victim-phone">–</dd></div>
+          <div class="fact"><dt>WhatsApp</dt><dd id="victim-whatsapp">–</dd></div>
+          <div class="fact"><dt>Home or hostel</dt><dd id="victim-address">–</dd></div>
+          <div class="fact"><dt>Points on the trail</dt><dd id="trail-count">0</dd></div>
+        </dl>
+      </div>
+
+      <div class="group" id="police-station-card">
+        <h2>Nearest police station <span id="police-dist-badge" style="float:right; font-size:14px; font-weight:600; color:var(--text-2);"></span></h2>
+        <div class="group-body" id="police-station-body">Finding the closest station…</div>
+      </div>
+
+      <div class="group">
+        <h2>Who has been alerted</h2>
+        <div class="group-body" id="notifications-list">Loading…</div>
+      </div>
+    </section>
+  </main>
 
   <script>
     const sessionId = "${sessionId}";
@@ -383,23 +327,32 @@ app.get('/track/:sessionId', (req, res) => {
     let autoFollow = true;
     let lastCoordKey = '';
     let isEmergencyVisual = false;
+    let firstName = 'them';
+
+    function esc(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+      });
+    }
 
     function toggleAutoFollow() {
       autoFollow = !autoFollow;
-      document.getElementById('follow-toggle-btn').innerText = autoFollow
-        ? 'Auto-Follow Pin: ON'
-        : 'Free Pan Mode (Tap to Re-Center)';
-      if (autoFollow && marker && map) {
-        map.panTo(marker.getLatLng());
-      }
+      const btn = document.getElementById('follow-toggle-btn');
+      btn.setAttribute('aria-pressed', autoFollow ? 'true' : 'false');
+      btn.innerText = autoFollow ? 'Following ' + firstName : 'Re-centre on ' + firstName;
+      if (autoFollow && marker && map) map.panTo(marker.getLatLng());
+    }
+
+    function pinColor(isSos) {
+      const v = getComputedStyle(document.documentElement).getPropertyValue(isSos ? '--siren' : '--tar').trim();
+      return v || (isSos ? '#D3241C' : '#1B1F27');
     }
 
     function createPinIcon(isSos) {
-      const color = isSos ? '#EF4444' : '#22C55E';
-      const glow = isSos ? 'rgba(239,68,68,0.45)' : 'rgba(34,197,94,0.45)';
+      const color = pinColor(isSos);
       return L.divIcon({
-        className: 'custom-icon',
-        html: '<div style="background:' + color + ';width:20px;height:20px;border-radius:50%;border:3px solid white;box-shadow:0 0 18px ' + color + ';position:relative;"><div style="position:absolute;top:-8px;left:-8px;width:30px;height:30px;border-radius:50%;background:' + glow + ';animation:ripple 1.5s infinite;"></div></div>',
+        className: '',
+        html: '<div class="pin" style="background:' + color + ';color:' + color + ';"></div>',
         iconSize: [20, 20],
         iconAnchor: [10, 10]
       });
@@ -407,28 +360,19 @@ app.get('/track/:sessionId', (req, res) => {
 
     function initMap(lat, lng, initialPath, isSos) {
       map = L.map('map', { attributionControl: false }).setView([lat, lng], 17);
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        maxZoom: 19
-      }).addTo(map);
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      map.on('dragstart', function () { if (autoFollow) toggleAutoFollow(); });
+      window.addEventListener('resize', function () { map.invalidateSize(); });
 
       isEmergencyVisual = isSos;
+      const color = pinColor(isSos);
       marker = L.marker([lat, lng], { icon: createPinIcon(isSos) }).addTo(map);
-      marker.bindPopup('<b>📍 Live Location</b><br>Streaming telemetry active').openPopup();
+      circle = L.circle([lat, lng], { color: color, fillColor: color, fillOpacity: 0.1, weight: 1, radius: 25 }).addTo(map);
+      polyline = L.polyline(initialPath || [[lat, lng]], { color: color, weight: 4, opacity: 0.85 }).addTo(map);
+    }
 
-      const color = isSos ? '#EF4444' : '#22C55E';
-      circle = L.circle([lat, lng], {
-        color: color,
-        fillColor: color,
-        fillOpacity: 0.16,
-        radius: 25
-      }).addTo(map);
-
-      polyline = L.polyline(initialPath || [[lat, lng]], {
-        color: color,
-        weight: 4,
-        opacity: 0.9,
-        dashArray: '6, 6'
-      }).addTo(map);
+    function timeOf(d) {
+      return new Date(d).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' });
     }
 
     async function fetchEmergencyData() {
@@ -441,97 +385,114 @@ app.get('/track/:sessionId', (req, res) => {
         const profile = data.profile;
         const user = data.user;
         const isSos = session.status === 'ACTIVE' || session.status === 'ACTIVATING';
+        const isOver = session.status === 'RESOLVED' || session.status === 'CANCELLED';
 
-        const banner = document.getElementById('top-banner');
-        if (isSos) banner.classList.add('is-sos');
-        else banner.classList.remove('is-sos');
+        document.getElementById('top-banner').classList.toggle('is-sos', isSos);
+        document.body.classList.toggle('is-sos', isSos);
 
-        const name = profile?.fullName || user?.email || 'SafePulse User';
+        const name = profile?.fullName || user?.email || 'SafePulse user';
+        const newFirst = name.split(' ')[0];
+        if (newFirst !== firstName) {
+          firstName = newFirst;
+          document.getElementById('follow-toggle-btn').innerText = autoFollow ? 'Following ' + firstName : 'Re-centre on ' + firstName;
+        }
         document.getElementById('user-name').innerText = name;
+        document.getElementById('call-victim-label').innerText = 'Call ' + firstName;
+
+        const started = session.activatedAt || session.createdAt;
+        const headline = isSos
+          ? firstName + ' sent an SOS' + (started ? ' at ' + new Date(started).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : '')
+          : (isOver ? firstName + ' is marked safe' : firstName + ' is sharing their location with you');
+        document.getElementById('status-headline').innerText = headline;
+        document.title = headline + ' · SafePulse';
+
         const avatarEl = document.getElementById('avatar');
         if (profile?.profilePhoto) {
-          avatarEl.innerHTML = '<img src="' + profile.profilePhoto + '" alt="Profile" style="width:100%;height:100%;object-fit:cover;border-radius:50%;" onerror="this.parentElement.innerText=\\'' + name.charAt(0).toUpperCase() + '\\'" />';
+          if (!avatarEl.querySelector('img')) {
+            const img = document.createElement('img');
+            img.alt = '';
+            img.src = profile.profilePhoto;
+            img.onerror = function () { avatarEl.innerText = name.charAt(0).toUpperCase(); };
+            avatarEl.innerHTML = '';
+            avatarEl.appendChild(img);
+          }
         } else {
           avatarEl.innerText = name.charAt(0).toUpperCase();
         }
-        document.getElementById('user-phone').innerText = user?.phone || 'Protected Member';
-        document.getElementById('victim-phone').innerText = user?.phone || 'N/A';
+
         const waNum = profile?.whatsappNumber || user?.phone || '';
+        document.getElementById('user-phone').innerText = user?.phone || '';
+        document.getElementById('victim-phone').innerText = user?.phone || 'Not shared';
         document.getElementById('victim-whatsapp').innerText = waNum || 'Not linked';
-        document.getElementById('victim-address').innerText = profile?.homeAddress || 'Campus Hostel / New Delhi';
-        document.getElementById('victim-medical').innerText = profile?.medicalNotes || 'No known allergies';
-        document.getElementById('blood-group').innerText = profile?.emergencyBloodGroup || 'Not specified';
+        document.getElementById('victim-address').innerText = profile?.homeAddress || 'Not shared';
+        document.getElementById('victim-medical').innerText = profile?.medicalNotes || 'None';
+        document.getElementById('blood-group').innerText = profile?.emergencyBloodGroup || 'Not set';
         document.getElementById('battery-level').innerText = (session.batteryLevel || 85) + '%';
-        document.getElementById('gps-accuracy').innerText = '±' + Math.round(session.lastLocationAccuracy || 5) + 'm';
+        document.getElementById('gps-accuracy').innerText = 'Within ' + Math.round(session.lastLocationAccuracy || 5) + ' m';
 
+        const statusWords = { ACTIVE: 'SOS on', ACTIVATING: 'SOS starting', LIVE_RADAR: 'Sharing location', RESOLVED: 'Safe', CANCELLED: 'Ended' };
         const statusEl = document.getElementById('session-status');
-        statusEl.innerText = session.status;
-        statusEl.className = 'status-pill status-' + session.status;
+        statusEl.innerText = statusWords[session.status] || session.status;
+        statusEl.style.color = isSos ? 'var(--siren)' : (isOver ? 'var(--safe)' : 'var(--tar)');
 
-        document.getElementById('live-badge').innerText = isSos ? 'ACTIVE SOS' : (session.status === 'LIVE_RADAR' ? 'LIVE RADAR' : session.status);
-
-        if (user?.phone) {
-          document.getElementById('call-victim-btn').href = 'tel:' + user.phone;
-        }
+        if (user?.phone) document.getElementById('call-victim-btn').href = 'tel:' + user.phone;
         if (waNum) {
           const cleanWa = waNum.replace(/[^0-9]/g, '');
-          document.getElementById('whatsapp-victim-btn').href = 'https://wa.me/' + cleanWa + '?text=' + encodeURIComponent('Hi ' + name + ', I am tracking your live SafePulse location. Are you safe?');
+          document.getElementById('whatsapp-victim-btn').href = 'https://wa.me/' + cleanWa + '?text=' + encodeURIComponent('Hi ' + firstName + ', I can see your location on SafePulse. Are you safe?');
         }
 
         const lat = Number(session.lastLatitude || 28.5450);
         const lng = Number(session.lastLongitude || 77.1926);
-
         document.getElementById('coords').innerText = lat.toFixed(5) + ', ' + lng.toFixed(5);
         document.getElementById('gmaps-btn').href = 'https://www.google.com/maps?q=' + lat + ',' + lng;
 
-        const pingTime = session.lastLocationAt ? new Date(session.lastLocationAt).toLocaleTimeString() : new Date().toLocaleTimeString();
-        document.getElementById('last-update').innerText = 'Ping: ' + pingTime;
+        const pingTime = session.lastLocationAt ? timeOf(session.lastLocationAt) : timeOf(Date.now());
+        document.getElementById('last-update').innerText = 'Location updated ' + pingTime;
 
         const allUpdates = data.locationUpdates && data.locationUpdates.length > 0
           ? data.locationUpdates.map(u => [Number(u.latitude), Number(u.longitude)])
           : [[lat, lng]];
-
         const lastTrailPt = allUpdates[allUpdates.length - 1];
         if (!lastTrailPt || Math.abs(lastTrailPt[0] - lat) > 0.00001 || Math.abs(lastTrailPt[1] - lng) > 0.00001) {
           allUpdates.push([lat, lng]);
         }
-
         pathCoordinates = allUpdates;
-        document.getElementById('trail-count').innerText = pathCoordinates.length + ' pts traced';
+        document.getElementById('trail-count').innerText = String(pathCoordinates.length);
 
         const coordKey = lat.toFixed(6) + ',' + lng.toFixed(6);
-
         if (!map) {
           initMap(lat, lng, pathCoordinates, isSos);
           lastCoordKey = coordKey;
         } else {
           if (isEmergencyVisual !== isSos) {
             isEmergencyVisual = isSos;
+            const color = pinColor(isSos);
             marker.setIcon(createPinIcon(isSos));
-            const color = isSos ? '#EF4444' : '#22C55E';
-            circle.setStyle({ color, fillColor: color });
-            polyline.setStyle({ color });
+            circle.setStyle({ color: color, fillColor: color });
+            polyline.setStyle({ color: color });
           }
           marker.setLatLng([lat, lng]);
           circle.setLatLng([lat, lng]);
           circle.setRadius(Math.max(12, Number(session.lastLocationAccuracy || 15)));
           polyline.setLatLngs(pathCoordinates);
-          if (autoFollow && coordKey !== lastCoordKey) {
-            map.panTo([lat, lng]);
-          }
+          if (autoFollow && coordKey !== lastCoordKey) map.panTo([lat, lng]);
           lastCoordKey = coordKey;
         }
 
+        const channelWords = { WHATSAPP: 'WhatsApp', SMS: 'SMS', PUSH: 'app notification', EMAIL: 'email', CALL: 'call' };
         const notifsEl = document.getElementById('notifications-list');
         if (data.notifications && data.notifications.length > 0) {
-          notifsEl.innerHTML = data.notifications.map(n => \`
-            <div class="notif-item">
-              <div>\${n.message || 'Emergency broadcast dispatched'}</div>
-              <div class="notif-time">Delivered via \${n.channel} • \${new Date(n.createdAt).toLocaleTimeString()}</div>
-            </div>
-          \`).join('');
+          notifsEl.innerHTML = data.notifications.map(function (n) {
+            const ch = channelWords[String(n.channel || '').toUpperCase()] || String(n.channel || '').toLowerCase();
+            // the stored message is the full SMS; show its readable part, not the emoji or the link back to this page
+            let text = String(n.message || '').replace(/https?:[^ ]+/g, '').replace(/\\p{Extended_Pictographic}/gu, '').replace(/[*_]/g, '').trim();
+            text = text.replace(/^EMERGENCY ALERT from SafePulse!?\\s*/i, '').replace(/Live tracking:?\\s*$/i, '').trim();
+            if (text.length > 110) text = text.slice(0, 107).trim() + '…';
+            return '<div class="log-item"><div>' + esc(text || 'Alert sent') + '</div>' +
+              '<div class="log-time">By ' + esc(ch) + ' at ' + esc(timeOf(n.createdAt)) + '</div></div>';
+          }).join('');
         } else {
-          notifsEl.innerHTML = '<div style="font-size:13px;color:var(--text-secondary);">Radar active. Emergency alerts dispatch on SOS trigger.</div>';
+          notifsEl.innerText = isSos ? 'Alerts are going out now.' : 'Nobody has been alerted. Alerts go out only when ' + firstName + ' sends an SOS.';
         }
 
         const policeBodyEl = document.getElementById('police-station-body');
@@ -541,32 +502,28 @@ app.get('/track/:sessionId', (req, res) => {
           const st = pInfo.nearest;
           const phoneSt = (st && st.phone) ? st : pInfo.nearestWithPhone;
           if (st) {
-            policeBadgeEl.innerText = st.distanceKm + ' km away';
+            policeBadgeEl.innerText = st.distanceKm + ' km';
             const callHref = (phoneSt && phoneSt.dialPhone) ? ('tel:' + phoneSt.dialPhone) : 'tel:112';
-            const phoneDisplay = (phoneSt && phoneSt.phone) ? phoneSt.phone : '112 / 1091 (ERSS)';
+            const phoneDisplay = ((phoneSt && phoneSt.phone) ? phoneSt.phone : '112 or 1091').split(',').map(function (x) { return x.trim(); }).filter(Boolean).join('<br>');
             const phoneNote = (!st.phone && phoneSt && phoneSt.name !== st.name)
-              ? ('Regional Control (' + phoneSt.name + ')')
-              : 'Direct Station Contact';
+              ? ('No direct number. Closest one is ' + phoneSt.name)
+              : (st.phone ? 'Station phone' : 'No station phone listed');
             policeBodyEl.innerHTML =
-              '<div style="font-size:15px;font-weight:800;color:#FFF;margin-bottom:3px;">' + st.name + '</div>' +
-              '<div style="font-size:11px;color:var(--text-secondary);margin-bottom:8px;">' + (st.address || 'Police Station in current region') + '</div>' +
-              '<div style="background:rgba(255,255,255,0.04);border:1px solid rgba(255,255,255,0.08);border-radius:10px;padding:8px 10px;margin-bottom:9px;">' +
-                '<div style="font-size:10px;color:#9CA3AF;font-weight:500;">' + phoneNote + '</div>' +
-                '<div style="font-size:14px;font-weight:700;color:#4ADE80;margin-top:2px;">' + phoneDisplay + '</div>' +
-              '</div>' +
-              '<div style="display:flex;gap:8px;">' +
-                '<a href="' + callHref + '" class="btn btn-police" style="flex:1;padding:9px 10px;font-size:12px;">Call Station</a>' +
-                '<a href="' + st.mapsUrl + '" target="_blank" class="btn btn-follow" style="flex:1;padding:9px 10px;font-size:12px;">Station Map</a>' +
+              '<div class="police-name">' + esc(st.name) + '</div>' +
+              '<div class="police-addr">' + esc(st.address || 'Address not listed') + '</div>' +
+              '<div class="police-phone">' + esc(phoneNote) + '<b>' + phoneDisplay.split('<br>').map(esc).join('<br>') + '</b></div>' +
+              '<div class="police-actions">' +
+                '<a href="' + esc(callHref) + '" class="btn btn-call">Call station</a>' +
+                '<a href="' + esc(st.mapsUrl) + '" target="_blank" rel="noopener" class="btn">Directions</a>' +
               '</div>';
           } else {
-            policeBadgeEl.innerText = '112 ERSS';
-            policeBodyEl.innerHTML = 'Regional police data unavailable. Dial <b>112</b> or <b>1091</b> for immediate dispatch.';
+            policeBadgeEl.innerText = '';
+            policeBodyEl.innerHTML = 'No station found for this area. Call <b>112</b> (police) or <b>1091</b> (women helpline).';
           }
         }
-
       } catch (err) {
         console.error('Tracking fetch error:', err);
-        document.getElementById('last-update').innerText = 'Reconnecting...';
+        document.getElementById('last-update').innerText = 'Lost connection. Trying again…';
       }
     }
 
@@ -576,78 +533,6 @@ app.get('/track/:sessionId', (req, res) => {
 </body>
 </html>`);
 });
-
-async function ensureDemoUsersSeeded() {
-  try {
-    const userCount = await prisma.user.count();
-    if (userCount > 0) return;
-    console.log('🌱 Empty database detected — auto-seeding SafePulse demo accounts...');
-    const passwordHash = await bcrypt.hash('password123', 10);
-    const priya = await prisma.user.create({
-      data: {
-        email: 'priya@safepulse.org',
-        phone: '+919876543210',
-        passwordHash,
-        role: 'USER',
-        isVerified: true,
-        profile: {
-          create: {
-            fullName: 'Priya Sharma',
-            emergencyBloodGroup: 'B+',
-            whatsappNumber: '+919876543210',
-            homeAddress: 'Room 304, Kaveri Hostel, North Campus, University of Delhi, Delhi 110007',
-            medicalNotes: 'Asthmatic (carries Budecort inhaler in handbag), Penicillin allergy, Blood Group B+',
-            emergencyPin: '4321',
-            safetyCheckFrequency: '15m',
-          },
-        },
-        contacts: {
-          create: [
-            { name: 'Mom (Sunita Sharma)', relationship: 'Mother', phone: '+919876511111', whatsappNumber: '+919876511111', priority: 1, notificationPreference: 'SMS', isVerified: true },
-            { name: 'Dad (Rajesh Sharma)', relationship: 'Father', phone: '+919876522222', whatsappNumber: '+919876522222', priority: 1, notificationPreference: 'SMS', isVerified: true },
-            { name: 'Campus Security / PCR', relationship: 'Emergency Response', phone: '112', whatsappNumber: '+919876599999', priority: 1, notificationPreference: 'PUSH', isVerified: true },
-            { name: 'Ananya (Roommate / Sister)', relationship: 'Sister', phone: '+919876533333', whatsappNumber: '+919876533333', priority: 2, notificationPreference: 'PUSH', isVerified: true },
-          ],
-        },
-      },
-    });
-    const rajesh = await prisma.user.create({
-      data: {
-        email: 'rajesh@family.org',
-        phone: '+919876522222',
-        passwordHash,
-        role: 'GUARDIAN',
-        isVerified: true,
-        profile: { create: { fullName: 'Rajesh Sharma' } },
-      },
-    });
-    await prisma.guardianChildRelationship.create({
-      data: { guardianId: rajesh.id, childId: priya.id, status: 'ACTIVE' },
-    });
-    const liveSession = await prisma.emergencySession.create({
-      data: {
-        userId: priya.id,
-        status: 'ACTIVE',
-        emergencyType: 'RAPID_PANIC_SOS',
-        activatedAt: new Date(),
-        lastLatitude: 28.5456,
-        lastLongitude: 77.1930,
-        lastLocationAccuracy: 4,
-        batteryLevel: 88,
-      },
-    });
-    await prisma.locationUpdate.createMany({
-      data: [
-        { emergencySessionId: liveSession.id, latitude: 28.5450, longitude: 77.1926, accuracy: 4, batteryLevel: 88 },
-        { emergencySessionId: liveSession.id, latitude: 28.5453, longitude: 77.1928, accuracy: 4, batteryLevel: 88 },
-        { emergencySessionId: liveSession.id, latitude: 28.5456, longitude: 77.1930, accuracy: 4, batteryLevel: 88 },
-      ],
-    });
-    console.log('✅ Auto-seed complete!');
-  } catch (err) {
-    console.error('Auto-seed check failed (DB may still be initializing):', err);
-  }
-}
 
 async function ensureDemoPartnersSeeded() {
   try {
@@ -770,6 +655,5 @@ async function ensureDemoPartnersSeeded() {
 
 app.listen(PORT, () => {
   console.log(`🚀 SafePulse Guardian Backend running on http://localhost:${PORT}`);
-  ensureDemoUsersSeeded();
   ensureDemoPartnersSeeded();
 });

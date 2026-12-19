@@ -1,0 +1,153 @@
+/*
+  CareBridge portals (care / hospital / admin).
+  Rickshaw yellow for action, siren red only for emergencies, green only for "free / available".
+*/
+@font-face{font-family:'Roboto';font-style:normal;font-weight:300 800;font-display:swap;src:url('/fonts/Roboto-Variable.woff2') format('woff2')}
+
+/* Colours, type, spacing and corners come from /tokens.css (loaded first by each page) */
+*{box-sizing:border-box;margin:0;padding:0;-webkit-font-smoothing:antialiased}
+html,body,button,input,select,textarea,a{font-family:var(--font);font-variation-settings:'wdth' 100}
+body{background:var(--concrete);color:var(--tar);min-height:100vh;font-size: var(--fs-base);line-height:1.45}
+:focus-visible{outline:2px solid var(--tar);outline-offset:2px;border-radius: var(--r-sm)}
+h2,h3,h4{font-variation-settings:'wdth' 100;letter-spacing:-.015em;line-height:1.2}
+h2{font-size: var(--fs-xl);font-weight:700}
+h3{font-size: var(--fs-lg);font-weight:600}
+h4{font-size: var(--fs-md);font-weight:600}
+.hidden{display:none !important}
+
+.wrap{max-width:760px;margin:0 auto;padding:20px 18px 80px}
+
+/* Header: SafePulse shield + portal name */
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 24px}
+.brand{display:flex;align-items:center;gap:12px}
+.brand img{width:40px;height:40px;border-radius: var(--r-control);object-fit:cover;display:block}
+.brand b{display:block;font-size: var(--fs-lg);font-weight:700}
+.brand span{display:block;font-size: var(--fs-sm);color:var(--text-2);margin-top:-1px}
+.nav{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.navlink{color:var(--text-2);font-size: var(--fs-sm);text-decoration:none;font-weight:500}
+.navlink:hover{color:var(--tar);text-decoration:underline;text-underline-offset:3px}
+.who{font-size: var(--fs-sm);font-weight:600;color:var(--tar);background:var(--paper);border:1px solid var(--line);padding:6px 12px;border-radius: var(--r-sm)}
+
+/* Groups */
+.card{background:var(--paper);border:1px solid var(--line);border-radius: var(--r-group);padding:20px;margin-bottom:14px}
+.eyebrow{font-size: var(--fs-sm);font-weight:500;color:var(--text-2);margin-bottom:4px}
+.hint{font-size: var(--fs-sm);color:var(--text-2);line-height:1.5;margin-top:6px;max-width:62ch}
+.err{color:var(--siren-text);font-size: var(--fs-sm);margin-top:10px;min-height:18px}
+.ok{color:var(--safe);font-size: var(--fs-sm);margin-top:10px;min-height:18px}
+.empty{text-align:center;padding:28px 12px;color:var(--text-2)}
+
+/* Forms */
+label{font-size: var(--fs-sm);font-weight:600;color:var(--text-2)}
+input,select,textarea{width:100%;min-height:46px;background:var(--paper);border:1px solid var(--line-strong);border-radius: var(--r-control);padding:11px 13px;color:var(--tar);font-size: var(--fs-base);margin-top:6px;outline:none;transition:border-color .15s,box-shadow .15s}
+textarea{min-height:0;resize:vertical}
+input:focus,select:focus,textarea:focus{border-color:var(--tar);box-shadow:0 0 0 1px var(--tar)}
+input::placeholder,textarea::placeholder{color:var(--text-3)}
+.row{display:grid;gap:13px}
+@media(min-width:560px){.row.two{grid-template-columns:1fr 1fr}.row.three{grid-template-columns:1fr 1fr 1fr}}
+.row.flex{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+
+/* Buttons: flat fills, colour = meaning */
+button{cursor:pointer;border:1px solid var(--line-strong);border-radius: var(--r-control);font-weight:600;font-size: var(--fs-base);padding:11px 16px;min-height:44px;transition:transform .12s,background-color .15s,border-color .15s;font-family:inherit;color:var(--tar);background:var(--paper)}
+button:active{transform:scale(.98)}
+.btn-primary{background:var(--rickshaw);color:var(--on-rickshaw);border-color:var(--rickshaw-edge);width:100%;margin-top:16px}
+.btn-primary:hover{background:var(--rickshaw-hover)}
+.btn-ghost{background:var(--paper);color:var(--tar);border-color:var(--line-strong)}
+.btn-ghost:hover{background:var(--paper-2)}
+a.btn-ghost{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border:1px solid var(--line-strong);border-radius: var(--r-control);color:var(--tar);font-weight:600}
+.btn-sm{padding:7px 13px;min-height:36px;font-size: var(--fs-sm);border-radius: var(--r-sm)}
+.btn-green,.btn-approve{background:var(--safe-tint);color:var(--safe);border-color:var(--safe-edge)}
+.btn-red,.btn-reject{background:var(--siren-tint);color:var(--siren-text);border-color:var(--siren-edge)}
+.btn-sos{display:block;width:100%;padding:18px;margin-top:16px;font-size: var(--fs-lg);font-weight:800;font-variation-settings:'wdth' 120;color:#fff;border:none;border-radius: var(--r-group);background:var(--siren);box-shadow:0 3px 0 var(--siren-deep)}
+.btn-sos:hover{background:var(--siren-deep)}
+
+/* Segmented tabs (care seg, hospital switchtab, admin tabs) */
+.seg,.switchtab,.tabs{display:flex;gap:4px;background:var(--paper);border:1px solid var(--line-strong);padding:3px;border-radius: var(--r-control);margin-bottom:18px}
+.switchtab{max-width:440px}
+/* Hospital sign in / register: centred like the admin sign-in */
+#auth-view{margin-top:32px}
+#auth-view .switchtab,#auth-view #login-box{margin-left:auto;margin-right:auto}
+.tabs{flex-wrap:wrap}
+.segbtn,.stab,.tab{flex:1;text-align:center;font-size: var(--fs-base);font-weight:600;padding:10px 14px;border-radius: var(--r-sm);color:var(--text-2);cursor:pointer;user-select:none;transition:background-color .18s,color .18s}
+.tab{flex:0 1 auto}
+/* these are real <button>s now; drop the generic button chrome */
+.segbtn,.stab,.tab{border:none;background:transparent;min-height:var(--tap);font-family:inherit}
+.segbtn.active,.stab.active,.tab.active{background:var(--inverse);color:var(--on-inverse)}
+.seg .segbtn.sos-seg.active{background:var(--siren);color:#fff}
+
+/* Status pills: sentence case from UPPERCASE API values */
+.pill,.cst{display:inline-block;font-size: var(--fs-sm);font-weight:600;padding:2px 8px;border-radius: var(--r-xs);white-space:nowrap;text-transform:lowercase}
+.pill::first-letter,.cst::first-letter{text-transform:uppercase}
+.p-PENDING{background:var(--rickshaw-tint);color:var(--rickshaw-text);border:1px solid var(--rickshaw-edge)}
+.p-APPROVED{background:var(--safe-tint);color:var(--safe);border:1px solid var(--safe-edge)}
+.p-REJECTED{background:var(--siren-tint);color:var(--siren-text);border:1px solid var(--siren-edge)}
+.p-SUSPENDED{background:var(--paper-2);color:var(--text-2);border:1px solid var(--line-strong)}
+.cst{background:var(--rickshaw-tint);color:var(--rickshaw-text);border:1px solid var(--rickshaw-edge)}
+
+/* Partner / facility cards */
+.hosp{border:1px solid var(--line);border-radius: var(--r-group);padding:16px;margin-top:12px;background:var(--paper)}
+.hosp-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.hosp h3{font-size: var(--fs-lg)}
+.hosp .ptype{font-size: var(--fs-sm);font-weight:500;color:var(--text-3);display:inline-block;margin-top:2px;text-transform:lowercase}
+.hosp .ptype::first-letter{text-transform:uppercase}
+.hosp .meta,.meta{font-size: var(--fs-sm);color:var(--text-2);line-height:1.6;margin-top:6px}
+.dist{font-size: var(--fs-sm);color:var(--tar);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chips,.capbar{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.chip,.capbar span{font-size: var(--fs-sm);font-weight:500;padding:4px 9px;border-radius: var(--r-xs);background:var(--safe-tint);border:1px solid var(--safe-edge);color:var(--safe);display:inline-flex;gap:5px;align-items:center;font-variant-numeric:tabular-nums}
+.chip b{font-weight:700}
+.chip.low{background:var(--rickshaw-tint);border-color:var(--rickshaw-edge);color:var(--rickshaw-text)}
+.chip.none{background:var(--siren-tint);border-color:var(--siren-edge);color:var(--siren-text)}
+.chip.off,.capbar span{background:var(--paper-2);border-color:var(--line);color:var(--text-2)}
+.hosp-actions,.actions{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.hosp-actions a{flex:1;min-height:42px;font-size: var(--fs-sm)}
+.actions button{padding:8px 15px;min-height:40px;font-size: var(--fs-sm);border-radius: var(--r-sm)}
+
+/* Medical SOS */
+.etype{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.etype button{background:var(--paper);border:1px solid var(--line-strong);color:var(--tar);padding:14px 12px;border-radius: var(--r-group);font-size: var(--fs-base);font-weight:500;text-align:left}
+.etype button:hover{border-color:var(--line-strong)}
+.etype button.sel{border-color:var(--siren);background:var(--siren-tint);color:var(--siren-text);box-shadow:inset 0 0 0 1px var(--siren)}
+.dispatch{border:1px solid var(--safe-edge);background:var(--safe-tint);border-radius: var(--r-group);padding:16px;margin-top:14px}
+.dispatch b{font-size: var(--fs-md)}
+.dispatch.fail{border-color:var(--siren-edge);background:var(--siren-tint)}
+.code,.num{font-variant-numeric:tabular-nums;font-weight:700;color:var(--on-inverse);letter-spacing:.04em;background:var(--inverse);padding:2px 8px;border-radius: var(--r-xs)}
+.skel{height:72px;border-radius: var(--r-group);background:linear-gradient(90deg,var(--paper),var(--paper-2),var(--paper));background-size:200% 100%;animation:sh 1.3s infinite;margin-top:12px}
+@keyframes sh{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* Hospital dashboard */
+.switchline{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;gap:10px;flex-wrap:wrap}
+.toggle{font-size: var(--fs-sm);font-weight:600;padding:7px 14px;border-radius: var(--r-sm);border:1px solid var(--line-strong);cursor:pointer;user-select:none;display:inline-flex;align-items:center;gap:7px}
+.toggle::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.on{background:var(--safe-tint);color:var(--safe);border-color:var(--safe-edge)}
+.off{background:var(--paper-2);color:var(--text-2)}
+.doc{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);padding:12px 2px;gap:10px;flex-wrap:wrap}
+.doc:first-child{border-top:none}
+.doc b{font-size: var(--fs-md);font-weight:600}
+.case{border:1px solid var(--line);border-radius: var(--r-control);padding:14px 16px;margin-top:10px;background:var(--paper)}
+.case.urgent{border-color:var(--siren-edge);border-left:4px solid var(--siren)}
+.case .meta{font-size: var(--fs-sm)}
+.statbar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:14px}
+.statbar .s{background:var(--paper-2);border-radius: var(--r-control);padding:12px}
+.statbar .s b{display:block;font-size: var(--fs-xl);line-height:1;font-weight:700;color:var(--tar);font-variant-numeric:tabular-nums}
+.statbar .s span{font-size: var(--fs-sm);color:var(--text-2)}
+@media(max-width:520px){.statbar{grid-template-columns:1fr 1fr}}
+
+/* Admin stats */
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+@media(min-width:680px){.stats{grid-template-columns:repeat(5,1fr)}}
+/* Phone: the first stat (what needs review) takes the full row, the other four sit 2x2 below */
+@media(max-width:679px){.stats>.stat:first-child{grid-column:1/-1}}
+/* Admin filter tabs: one row that scrolls sideways instead of wrapping */
+.stats+.tabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.stats+.tabs::-webkit-scrollbar{display:none}
+.stats+.tabs .tab{flex:1 0 auto;padding:10px 12px;white-space:nowrap}
+/* Approve / Reject: full tap height */
+.actions button{min-height:var(--tap)}
+.stat{background:var(--paper);border:1px solid var(--line);border-radius: var(--r-control);padding:16px}
+.stat b{display:block;font-size: var(--fs-2xl);line-height:1;color:var(--tar);font-weight:700;font-variant-numeric:tabular-nums}
+.stat span{font-size: var(--fs-sm);color:var(--text-2)}
+.stat.hot{border-color:var(--rickshaw-edge);background:var(--rickshaw-tint)}
+.stat.hot b{color:var(--tar)}
+
+@media (prefers-reduced-motion: reduce){
+  *,*::before,*::after{animation-duration:.001ms !important;animation-iteration-count:1 !important;transition-duration:.001ms !important}
+}

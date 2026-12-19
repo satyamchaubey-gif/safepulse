@@ -1,0 +1,162 @@
+/*
+  SafePulse tokens: the one place colours, type, spacing and corners are defined.
+  Loaded by the app (index.html), the CareBridge pages and the guardian tracker.
+
+  Palette borrowed from what already means "help" on Indian streets:
+  white boards, black type, auto-rickshaw yellow, emergency red.
+*/
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --concrete: #ECEEF1;      /* page */
+  --paper: #FFFFFF;         /* cards, sheets, inputs */
+  --paper-2: #F3F4F6;       /* raised controls, hover */
+  --paper-3: #E4E6EA;       /* pressed */
+  --desk: #DCDFE4;          /* behind the phone frame on desktop */
+
+  /* Lines */
+  --line: #DFE2E6;
+  --line-strong: #C9CDD4;
+
+  /* Inverse: dark controls on a light page (and the reverse in dark mode) */
+  --inverse: #1B1F27;
+  --inverse-hover: #2C323D;
+  --on-inverse: #FFFFFF;
+
+  /* Overlays */
+  --bar: rgba(255, 255, 255, 0.97);   /* bottom tab bar */
+  --scrim: rgba(27, 31, 39, 0.42);    /* behind sheets */
+  --map-filter: none;                 /* map tiles */
+
+  /* Text */
+  --tar: #1B1F27;           /* primary text, dark buttons */
+  --tar-hover: #2C323D;
+  --text-2: #535A67;        /* secondary */
+  --text-3: #80868F;        /* hints, placeholders */
+
+  /* Rickshaw yellow: primary action, selection, the active tab */
+  --rickshaw: #F7C531;
+  --rickshaw-hover: #F2BB17;
+  --rickshaw-edge: #E2B21F;
+  --rickshaw-text: #7A5600;
+  --rickshaw-tint: #FFF4CC;
+  --on-rickshaw: #1B1F27;   /* text on yellow, same in both themes */
+
+  /* Siren red: SOS and emergencies only */
+  --siren: #D3241C;
+  --siren-deep: #B01C15;
+  --siren-text: #B3170F;
+  --siren-tint: #FDECEA;
+  --siren-edge: #F0B4AF;
+
+  /* Safe green: arrived, resolved, available */
+  --safe: #1E8A57;
+  --safe-hover: #18774A;
+  --safe-text: #1E8A57;
+  --safe-tint: #E4F4EA;
+  --safe-edge: #A8D8BC;
+  --safe-on-dark: #6FD3A0;
+
+  /* WhatsApp */
+  --wa: #25D366;
+  --wa-hover: #1FC05C;
+  --wa-ink: #062E15;
+  --wa-text: #11793F;
+  --wa-tint: #E3F7EA;
+  --wa-edge: #9FDDB7;
+
+  /* Type: Anek Latin (Ek Type). One family, a short scale. */
+  --font: 'Anek Latin', 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --fs-xs: 12px;            /* fine print, timestamps */
+  --fs-sm: 14px;            /* secondary text, labels, chips */
+  --fs-base: 15px;          /* body, buttons, inputs */
+  --fs-md: 17px;            /* card and row titles */
+  --fs-lg: 21px;            /* sheet titles */
+  --fs-xl: 26px;            /* page titles */
+  --fs-2xl: 34px;           /* sign-in and SOS headlines */
+  --fs-3xl: 64px;           /* SOS countdown */
+  --fs-display: 92px;       /* the SOS button word */
+  --lh-tight: 1.15;
+  --lh-body: 1.45;
+
+  /* Spacing: 4px steps */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Corners: smaller as things get smaller */
+  --r-xs: 6px;              /* badges, codes */
+  --r-sm: 8px;              /* small buttons, chips */
+  --r-control: 10px;        /* buttons, inputs, notices */
+  --r-group: 14px;          /* cards, lists */
+  --r-slab: 20px;           /* SOS button, sheets */
+  --r-frame: 22px;          /* phone frame on desktop */
+  --r-round: 9999px;
+
+  /* Touch */
+  --tap: 44px;              /* minimum tap target */
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 0.15s;
+  --dur-sheet: 0.28s;
+
+  accent-color: var(--tar);
+}
+
+/*
+  Dark: follows the phone's own setting. Same roles, lit for night:
+  graphite surfaces (not navy), light text, the same rickshaw yellow,
+  a slightly brighter siren so it still reads on dark.
+*/
+@media (prefers-color-scheme: dark) {
+  :root {
+    --concrete: #121418;
+    --paper: #1B1E24;
+    --paper-2: #23272F;
+    --paper-3: #2D323B;
+    --desk: #0B0C0F;
+
+    --line: #2C3038;
+    --line-strong: #3B404A;
+
+    --inverse: #ECEEF1;
+    --inverse-hover: #D9DCE1;
+    --on-inverse: #14171C;
+
+    --bar: rgba(27, 30, 36, 0.97);
+    --scrim: rgba(0, 0, 0, 0.6);
+    --map-filter: invert(92%) hue-rotate(180deg) saturate(0.55) brightness(0.92) contrast(0.92);
+
+    --tar: #ECEEF1;
+    --tar-hover: #D9DCE1;
+    --text-2: #A6ACB6;
+    --text-3: #7C828C;
+
+    --rickshaw-hover: #FFD25A;
+    --rickshaw-edge: #C99A0E;
+    --rickshaw-text: #F7C531;
+    --rickshaw-tint: rgba(247, 197, 49, 0.14);
+
+    --siren: #E0362D;
+    --siren-deep: #A91D16;
+    --siren-text: #FF8A80;
+    --siren-tint: rgba(224, 54, 45, 0.16);
+    --siren-edge: #7A2A25;
+
+    --safe: #2A9D64;
+    --safe-hover: #34B072;
+    --safe-text: #5FD49B;
+    --safe-tint: rgba(42, 157, 100, 0.16);
+    --safe-edge: #2C6B4B;
+
+    --wa-text: #4BE38A;
+    --wa-tint: rgba(37, 211, 102, 0.14);
+    --wa-edge: #1F6B3E;
+  }
+}
