@@ -75,14 +75,13 @@ app.get('/health', (req, res) => {
 app.get('/api/app-version', (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
   const defaultNotes = [
-    '6-Digit Email OTP Verification via Brevo',
-    'Cleaner Login & Registration Flow',
-    'Unified Emerald Header Action Buttons',
-    'Local Plus Jakarta Sans Typography & Stability Fixes',
+    'New look, with dark mode that follows your phone',
+    'Turn off an SOS from SOS history',
+    'Cleaner screens with less text',
   ].join('\n');
 
   res.json({
-    latestVersion: (process.env.LATEST_APP_VERSION || '1.1.0').trim(),
+    latestVersion: (process.env.LATEST_APP_VERSION || '1.1.4').trim(),
     minSupportedVersion: (process.env.MIN_APP_VERSION || '1.0.0').trim(),
     forceUpdate: String(process.env.FORCE_APP_UPDATE || '').toLowerCase() === 'true',
     releaseTitle: (process.env.APP_UPDATE_TITLE || 'SafePulse Update Available').trim(),
