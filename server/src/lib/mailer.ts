@@ -23,7 +23,7 @@ export async function sendVerificationOtpEmail(
 ): Promise<SendOtpResult> {
   const apiKey = (process.env.BREVO_API_KEY || '').trim();
   const senderEmail = (process.env.BREVO_SENDER_EMAIL || '').trim();
-  const senderName = (process.env.BREVO_SENDER_NAME || 'SafePulse Security').trim();
+  const senderName = (process.env.BREVO_SENDER_NAME || 'SafePulse').trim();
 
   if (!apiKey) {
     if (process.env.NODE_ENV === 'production') {
@@ -45,24 +45,23 @@ export async function sendVerificationOtpEmail(
 
   const safeName = escapeHtml(toName || 'SafePulse Member');
   const htmlContent = `
-    <div style="background:#060A07;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#ECFDF3;">
-      <div style="max-width:460px;margin:0 auto;background:#0D1510;border:1px solid rgba(34,197,94,0.28);border-radius:18px;padding:28px;">
-        <div style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:#4ADE80;text-transform:uppercase;margin-bottom:8px;">
-          SafePulse Guardian Network
+    <div style="background:#ECEEF1;padding:28px 16px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#1E2129;">
+      <div style="max-width:440px;margin:0 auto;background:#FFFFFF;border:1px solid #D9DCE2;border-radius:16px;overflow:hidden;">
+        <div style="height:6px;background:#F5C518;"></div>
+        <div style="padding:26px 26px 24px;">
+          <div style="font-size:17px;font-weight:700;color:#1E2129;margin-bottom:18px;">SafePulse</div>
+          <h1 style="margin:0 0 10px;font-size:21px;line-height:1.3;color:#1E2129;">Your verification code</h1>
+          <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:#4A4F5A;">
+            Hi ${safeName}, enter this code in SafePulse to finish setting up your account.
+          </p>
+          <div style="background:#F6F7F9;border:1px solid #D9DCE2;border-radius:12px;padding:16px;text-align:center;margin:0 0 18px;">
+            <span style="font-size:34px;font-weight:800;letter-spacing:8px;color:#1E2129;font-variant-numeric:tabular-nums;">${otp}</span>
+          </div>
+          <p style="margin:0 0 6px;font-size:13px;color:#4A4F5A;">It expires in 10 minutes.</p>
+          <p style="margin:0;font-size:12px;color:#7A808C;">
+            Didn’t try to sign up for SafePulse? You can ignore this email.
+          </p>
         </div>
-        <h2 style="margin:0 0 12px 0;font-size:20px;color:#FFFFFF;">Verify your email address</h2>
-        <p style="margin:0 0 18px 0;font-size:14px;line-height:1.5;color:#A7B8AD;">
-          Hi ${safeName}, enter this 6-digit verification code in SafePulse to activate your safety profile:
-        </p>
-        <div style="background:#050906;border:1px solid rgba(34,197,94,0.45);border-radius:14px;padding:18px;text-align:center;margin:18px 0;">
-          <span style="font-size:32px;font-weight:800;letter-spacing:8px;color:#4ADE80;font-variant-numeric:tabular-nums;">${otp}</span>
-        </div>
-        <p style="margin:0 0 8px 0;font-size:12px;color:#A7B8AD;">
-          This code expires in <strong>10 minutes</strong>.
-        </p>
-        <p style="margin:0;font-size:11px;color:#6E8275;">
-          If you did not try to create or access a SafePulse account, you can safely ignore this email.
-        </p>
       </div>
     </div>
   `.trim();
@@ -80,7 +79,7 @@ export async function sendVerificationOtpEmail(
         to: [{ email: toEmail, name: toName || toEmail }],
         subject: `${otp} is your SafePulse verification code`,
         htmlContent,
-        textContent: `Hi ${toName || 'Member'}, your SafePulse email verification code is ${otp}. It expires in 10 minutes.`,
+        textContent: `Hi ${toName || 'there'}, your SafePulse verification code is ${otp}. It expires in 10 minutes. If you didn't try to sign up, you can ignore this email.`,
       }),
       signal: AbortSignal.timeout(8000),
     });
