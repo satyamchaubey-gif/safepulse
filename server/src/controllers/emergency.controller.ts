@@ -486,6 +486,12 @@ export const updateLocation = async (req: AuthRequest, res: Response) => {
       return res.status(404).json({ message: 'Emergency session not found' });
     }
 
+    // Once an SOS is turned off, stop accepting location for it.
+    // The phone's background tracker reads 409 as "stop sharing".
+    if (session.status !== SessionStatus.ACTIVE) {
+      return res.status(409).json({ message: 'This SOS has ended', status: session.status });
+    }
+
     const lat = parseFloat(latitude);
     const lng = parseFloat(longitude);
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {

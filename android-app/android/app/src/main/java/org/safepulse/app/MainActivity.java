@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.BatteryManager;
+import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import androidx.activity.EdgeToEdge;
 import com.getcapacitor.BridgeActivity;
@@ -56,10 +58,35 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(GuardPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        handleAlertIntent(getIntent());
         if (this.bridge != null && this.bridge.getWebView() != null) {
             this.bridge.getWebView().addJavascriptInterface(new BatteryBridge(this), "SafePulseNative");
+        }
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        handleAlertIntent(intent);
+    }
+
+    /** Opened from the SOS alert: show over the lock screen so Cancel can be tapped without unlocking. */
+    private void handleAlertIntent(Intent intent) {
+        if (intent != null && intent.getBooleanExtra(GuardService.EXTRA_FROM_ALERT, false)) {
+            setShownOverLockScreen(true);
+        }
+    }
+
+    void setShownOverLockScreen(boolean show) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(show);
+            setTurnScreenOn(show);
+        } else {
+            int flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED | WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON;
+            if (show) getWindow().addFlags(flags); else getWindow().clearFlags(flags);
         }
     }
 }

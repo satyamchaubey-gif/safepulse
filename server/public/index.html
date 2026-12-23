@@ -543,6 +543,31 @@
     .tool-name { font-size: var(--fs-md); font-weight: 600; color: var(--tar); }
     .tool-desc { font-size: var(--fs-sm); color: var(--text-2); margin-top: 1px; }
 
+    /* Power-button SOS (Android app only) */
+    .guard-head { display: flex; align-items: center; gap: 14px; }
+    .guard-head .tool-name { display: block; }
+    .guard-hint { font-size: var(--fs-sm); color: var(--text-2); }
+    .switch {
+      position: relative; flex-shrink: 0;
+      width: 52px; height: 32px; border-radius: 16px;
+      border: 1px solid var(--line); background: var(--paper-3);
+      cursor: pointer; transition: background-color 0.15s ease;
+    }
+    .switch::after {
+      content: ''; position: absolute; top: 3px; left: 3px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--paper); box-shadow: 0 1px 2px rgba(0,0,0,.25);
+      transition: transform 0.15s ease;
+    }
+    .switch[aria-checked="true"] { background: var(--safe); border-color: var(--safe); }
+    .switch[aria-checked="true"]::after { transform: translateX(20px); }
+    .switch:disabled { opacity: .5; cursor: default; }
+    .guard-steps { margin-top: 14px; }
+    .guard-step .step-state { font-size: var(--fs-sm); font-weight: 600; white-space: nowrap; }
+    .guard-step.is-done .step-state { color: var(--safe); }
+    .guard-step:not(.is-done) .step-state { color: var(--rickshaw-text); }
+    @media (prefers-reduced-motion: reduce) { .switch, .switch::after { transition: none; } }
+
     .helplines {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -1549,6 +1574,20 @@
             </div>
           </div>
 
+          <div class="card" id="power-sos-card" style="display: none;">
+            <div class="guard-head">
+              <span class="tool-icon-box" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.8 0"/></svg>
+              </span>
+              <span style="flex: 1;">
+                <span class="tool-name" id="power-sos-label">Power-button SOS</span>
+                <span class="guard-hint">Press power 4 times quickly</span>
+              </span>
+              <button type="button" class="switch" id="power-sos-switch" role="switch" aria-checked="false" aria-labelledby="power-sos-label" onclick="togglePowerSos(this)"></button>
+            </div>
+            <div class="guard-steps tool-group" id="power-sos-steps" style="display: none;"></div>
+          </div>
+
           <button class="btn btn-secondary" onclick="signOut()" style="color: var(--siren-text); margin-top: 10px;">
             Sign out
           </button>
@@ -1935,13 +1974,17 @@
     }
 
     // Capacitor Native APK Bridge + Dynamic Server URL Routing
-    const APP_VERSION = '1.1.4';
-    const DEFAULT_CLOUD_SERVER = 'https://safepulse-server.onrender.com';
+    const APP_VERSION = '1.1.5';
+    const DEFAULT_CLOUD_SERVER = 'https://safepulse-server-n1cq.onrender.com';
+    // Shut down. A phone that saved this address is moved to the current server.
+    const RETIRED_SERVERS = ['https://safepulse-server.onrender.com'];
+    // Render's free plan sleeps when idle and can take about a minute to wake.
+    const COLD_START_TIMEOUT_MS = 75000;
     const isCapacitorNative = !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
 
     function getSavedServerUrl() {
       const saved = (localStorage.getItem('safepulse_server_url') || '').trim().replace(/\/+$/, '');
-      if (saved) return saved;
+      if (saved && !RETIRED_SERVERS.includes(saved)) return saved;
       if (isCapacitorNative || window.location.protocol === 'capacitor:' || window.location.protocol === 'file:') {
         return DEFAULT_CLOUD_SERVER;
       }
@@ -1965,7 +2008,7 @@
     function configureServerUrl() {
       const current = getSavedServerUrl() || window.location.origin;
       const input = prompt(
-        'Enter SafePulse Backend Server URL\n(e.g. https://safepulse-server.onrender.com or http://192.168.1.35:3001)\nLeave empty to use auto-detect:',
+        'Enter SafePulse Backend Server URL\n(e.g. https://safepulse-server-n1cq.onrender.com or http://192.168.1.35:3001)\nLeave empty to use auto-detect:',
         current
       );
       if (input === null) return;
@@ -2001,6 +2044,7 @@
           if (data.accessToken) {
             authToken = data.accessToken;
             localStorage.setItem('safepulse_token', authToken);
+            syncNativeGuardAuth();
             return authToken;
           }
           return '';
@@ -2127,6 +2171,7 @@
               isOfflineCacheMode = false;
               localStorage.setItem('safepulse_token', authToken);
               if (data.refreshToken) localStorage.setItem('safepulse_refresh_token', data.refreshToken);
+              syncNativeGuardAuth();
               SafePulseCache.saveSession(data.user, data.profile, data.contacts, pendingBgSyncCreds);
               pendingBgSyncCreds = null;
               clearInterval(bgSyncTimer);
@@ -2622,6 +2667,12 @@
     // Stream Location to Backend PostgreSQL during active SOS
     async function streamLocationToBackend() {
       if (!authToken || authToken === 'cached_offline_session' || !currentSessionId) return;
+      if (nativeTrackingSessionId && nativeTrackingSessionId === currentSessionId) {
+        // The phone's background service is already sending location for this SOS.
+        const counter = document.getElementById('emergency-update-counter');
+        if (counter) counter.innerText = '● Live, also when the screen is off';
+        return;
+      }
       await refreshLiveBattery();
       try {
         const payload = {
@@ -2868,7 +2919,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: pendingVerifyEmail, otp })
-        }, 8000);
+        }, COLD_START_TIMEOUT_MS);
         const data = await res.json();
 
         if (!res.ok || !data.accessToken) {
@@ -2913,7 +2964,7 @@
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email: pendingVerifyEmail })
-        }, 8000);
+        }, COLD_START_TIMEOUT_MS);
         const data = await res.json();
         if (!res.ok) {
           showAuthError(data.message || 'Unable to resend code right now.');
@@ -3042,7 +3093,7 @@
             profilePhoto: pendingRegisterPhoto || undefined,
             role: 'USER'
           })
-        }, 9000);
+        }, COLD_START_TIMEOUT_MS);
 
         const data = await res.json();
         if (res.ok && data.requiresVerification) {
@@ -3070,7 +3121,7 @@
         enterApplication();
       } catch (err) {
         console.error(err);
-        showAuthError('Database did not respond during registration. Check internet/Server URL and retry.');
+        showAuthError('Couldn’t reach SafePulse. Check your internet and try again.');
       }
     }
 
@@ -3087,12 +3138,14 @@
             const activeData = await activeRes.json();
             if (activeData && activeData.id) {
               currentSessionId = activeData.id;
+              startNativeTracking(activeData.id);
             }
           }
         } catch (e) {}
       }
       refreshGuardianLinks();
       switchTab('home');
+      initNativeGuard();
       setTimeout(() => {
         initAppLiveMap();
         startContinuousLocationWatch();
@@ -3123,6 +3176,7 @@
       localStorage.removeItem('safepulse_refresh_token');
       localStorage.removeItem('safepulse_cache_user');
       authToken = '';
+      syncNativeGuardAuth(); // stops the background service and power-button SOS
       currentUser = null;
       currentProfile = null;
       currentSessionId = null;
@@ -3284,6 +3338,7 @@
         activeTab.setAttribute('aria-current', 'page');
       }
 
+      if (tabId === 'profile') refreshPowerSosCard();
       if (tabId === 'home') {
         try { updateSosReadiness(); } catch (e) {}
         if (appLiveMap) setTimeout(() => appLiveMap.invalidateSize(), 250);
@@ -3429,6 +3484,195 @@
       }, 700);
     }
 
+    // --- NATIVE GUARD (Android app): power-button SOS + background location during an SOS ---
+    const guardPlugin = (isCapacitorNative && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.SafePulseGuard) || null;
+    let guardListenersOn = false;
+    let nativeTrackingSessionId = '';
+    let nativeCountdownActive = false;
+    let nativeCountdownTimer = null;
+
+    function syncNativeGuardAuth() {
+      if (!guardPlugin) return;
+      const access = authToken && authToken !== 'cached_offline_session' ? authToken : '';
+      guardPlugin.configure({
+        serverUrl: getSavedServerUrl() || DEFAULT_CLOUD_SERVER,
+        accessToken: access,
+        refreshToken: localStorage.getItem('safepulse_refresh_token') || ''
+      }).catch(() => {});
+    }
+
+    function startNativeTracking(sessionId) {
+      if (!guardPlugin || !sessionId) return;
+      guardPlugin.startTracking({ sessionId })
+        .then(() => { nativeTrackingSessionId = sessionId; })
+        .catch(() => { nativeTrackingSessionId = ''; });
+    }
+
+    function stopNativeTracking() {
+      nativeTrackingSessionId = '';
+      if (!guardPlugin) return;
+      guardPlugin.stopTracking().catch(() => {});
+      guardPlugin.releaseLockScreen().catch(() => {});
+    }
+
+    function showNativeCountdown(endsAt) {
+      const modal = document.getElementById('sos-trigger-modal');
+      nativeCountdownActive = true;
+      clearInterval(countdownInterval);
+      clearInterval(nativeCountdownTimer);
+      modal.style.display = 'flex';
+      const paint = () => {
+        const left = Math.max(0, Math.ceil((endsAt - Date.now()) / 1000));
+        document.getElementById('countdown-num').innerText = left;
+        if (left <= 0) clearInterval(nativeCountdownTimer);
+      };
+      paint();
+      nativeCountdownTimer = setInterval(paint, 250);
+    }
+
+    function hideNativeCountdown() {
+      nativeCountdownActive = false;
+      clearInterval(nativeCountdownTimer);
+      document.getElementById('sos-trigger-modal').style.display = 'none';
+    }
+
+    // Picks up whatever the service did while the app was closed or in the background.
+    async function checkNativeGuardState() {
+      if (!guardPlugin || !authToken || authToken === 'cached_offline_session') return;
+      try {
+        const st = await guardPlugin.getState();
+        if (st.countdownEndsAt && st.countdownEndsAt > Date.now()) showNativeCountdown(st.countdownEndsAt);
+        else if (nativeCountdownActive) hideNativeCountdown();
+
+        if (st.hasPendingSos) {
+          const pending = await guardPlugin.takePendingSos();
+          let data = {};
+          try { data = JSON.parse(pending.response || '{}'); } catch (e) {}
+          if (data.failed) {
+            // The phone couldn't reach the server. Fall back to the WhatsApp flow (WhatsApp queues it until there's signal).
+            if (Date.now() - (data.at || 0) < 15 * 60 * 1000 && !currentSessionId) {
+              hideNativeCountdown();
+              activateEmergencyNow(true);
+            }
+          } else if (pending.sessionId && pending.sessionId !== currentSessionId) {
+            hideNativeCountdown();
+            activateEmergencyNow(true, { sessionId: pending.sessionId, data });
+          }
+        } else if (st.sessionId) {
+          nativeTrackingSessionId = st.sessionId;
+        } else {
+          nativeTrackingSessionId = '';
+        }
+      } catch (e) {
+        console.log('Guard state notice:', e);
+      }
+    }
+
+    function initNativeGuard() {
+      if (!guardPlugin) return;
+      syncNativeGuardAuth();
+      if (localStorage.getItem('safepulse_power_sos') === '1') {
+        guardPlugin.setArmed({ armed: true }).catch(() => {});
+      }
+      if (!guardListenersOn) {
+        guardListenersOn = true;
+        guardPlugin.addListener('countdown', (e) => showNativeCountdown(e.endsAt));
+        guardPlugin.addListener('countdownCancelled', () => {
+          if (!nativeCountdownActive) return;
+          hideNativeCountdown();
+          guardPlugin.releaseLockScreen().catch(() => {});
+          showToast('SOS cancelled');
+        });
+        guardPlugin.addListener('sosActivated', () => checkNativeGuardState());
+        guardPlugin.addListener('sosFailed', () => checkNativeGuardState());
+        guardPlugin.addListener('trackingStopped', () => { nativeTrackingSessionId = ''; });
+        guardPlugin.addListener('tokenRefreshed', (e) => {
+          if (e && e.accessToken) {
+            authToken = e.accessToken;
+            localStorage.setItem('safepulse_token', authToken);
+          }
+        });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState !== 'visible') return;
+          checkNativeGuardState();
+          if (document.getElementById('tab-profile')?.style.display === 'block') refreshPowerSosCard();
+        });
+      }
+      checkNativeGuardState();
+    }
+
+    const GUARD_STEPS = [
+      { key: 'notifications', name: 'Notifications', done: 'On', todo: 'Allow', open: 'notifications' },
+      { key: 'fullScreen', name: 'Alert on lock screen', done: 'On', todo: 'Allow', open: 'fullScreen' },
+      { key: 'backgroundLocation', name: 'Location', done: 'All the time', todo: 'Allow all the time', open: 'app' },
+      { key: 'battery', name: 'Battery', done: 'Unrestricted', todo: 'Set unrestricted', open: 'battery' }
+    ];
+    const AUTOSTART_BRANDS = ['xiaomi', 'redmi', 'poco', 'oppo', 'realme', 'vivo', 'iqoo', 'oneplus', 'huawei', 'honor', 'tecno', 'infinix', 'itel'];
+
+    async function refreshPowerSosCard() {
+      const card = document.getElementById('power-sos-card');
+      if (!card) return;
+      if (!guardPlugin) { card.style.display = 'none'; return; }
+      card.style.display = 'block';
+      try {
+        const [st, setup] = await Promise.all([guardPlugin.getState(), guardPlugin.getSetupStatus()]);
+        const sw = document.getElementById('power-sos-switch');
+        sw.setAttribute('aria-checked', st.armed ? 'true' : 'false');
+        const steps = document.getElementById('power-sos-steps');
+        if (!st.armed) { steps.style.display = 'none'; return; }
+        const rows = GUARD_STEPS.map(step => {
+          const ok = !!setup[step.key];
+          return `<button type="button" class="tool-tile guard-step ${ok ? 'is-done' : ''}" onclick="openGuardSetting('${step.open}')">
+              <span class="tool-name" style="flex:1;">${step.name}</span>
+              <span class="step-state">${ok ? step.done : step.todo}</span>
+            </button>`;
+        });
+        const brand = String(setup.manufacturer || '').toLowerCase();
+        if (AUTOSTART_BRANDS.some(b => brand.includes(b))) {
+          rows.push(`<button type="button" class="tool-tile guard-step" onclick="openGuardSetting('app')">
+              <span class="tool-name" style="flex:1;">Autostart</span>
+              <span class="step-state">Turn on</span>
+            </button>`);
+        }
+        steps.innerHTML = rows.join('');
+        steps.style.display = 'block';
+      } catch (e) {
+        console.log('Guard card notice:', e);
+      }
+    }
+
+    function openGuardSetting(which) {
+      if (!guardPlugin) return;
+      if (which === 'notifications') guardPlugin.requestNotifications().catch(() => {});
+      guardPlugin.openSetting({ which }).catch(() => {});
+    }
+
+    async function togglePowerSos(btn) {
+      if (!guardPlugin) return;
+      const turnOn = btn.getAttribute('aria-checked') !== 'true';
+      btn.disabled = true;
+      try {
+        if (turnOn) {
+          const capGeo = getCapacitorGeolocationPlugin();
+          if (capGeo) { try { await capGeo.requestPermissions(); } catch (e) {} }
+          await guardPlugin.requestNotifications();
+          syncNativeGuardAuth();
+          await guardPlugin.setArmed({ armed: true });
+          localStorage.setItem('safepulse_power_sos', '1');
+          showToast('Power-button SOS is on');
+        } else {
+          await guardPlugin.setArmed({ armed: false });
+          localStorage.removeItem('safepulse_power_sos');
+          showToast('Power-button SOS is off');
+        }
+      } catch (e) {
+        showToast('Couldn’t change power-button SOS. Try again.');
+      } finally {
+        btn.disabled = false;
+        refreshPowerSosCard();
+      }
+    }
+
     // --- SOS PANIC DISPATCH FLOW ---
     function openSOSModal() {
       document.getElementById('sos-trigger-modal').style.display = 'flex';
@@ -3451,6 +3695,11 @@
 
     function cancelSOSModal() {
       clearInterval(countdownInterval);
+      if (nativeCountdownActive && guardPlugin) {
+        hideNativeCountdown();
+        guardPlugin.cancelCountdown().catch(() => {});
+        guardPlugin.releaseLockScreen().catch(() => {});
+      }
       document.getElementById('sos-trigger-modal').style.display = 'none';
       showToast('SOS cancelled');
     }
@@ -3733,9 +3982,17 @@
         .filter(Boolean);
     }
 
-    async function activateEmergencyNow(fromAutoTimer = false) {
+    // adopted: an SOS the phone already raised from the power button ({ sessionId, data })
+    async function activateEmergencyNow(fromAutoTimer = false, adopted = null) {
       clearInterval(countdownInterval);
+      if (nativeCountdownActive && guardPlugin && !adopted) {
+        // "Send SOS now" during a power-button countdown: send it from here instead.
+        nativeCountdownActive = false;
+        clearInterval(nativeCountdownTimer);
+        guardPlugin.cancelCountdown().catch(() => {});
+      }
       document.getElementById('sos-trigger-modal').style.display = 'none';
+      if (adopted && adopted.sessionId) currentSessionId = adopted.sessionId;
 
       // 1. ZERO-DELAY IMMEDIATE CONSOLE + WHATSAPP DISPATCH (0ms, no awaiting DB!)
       const uid = currentUser?.id;
@@ -3776,27 +4033,33 @@
 
       // 2. Single-round-trip background SOS DB persistence (does not delay WhatsApp!)
       try {
-        await refreshLiveBattery();
-        const sosRes = await fetchWithTimeout('/api/emergency/instant-sos', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
-          body: JSON.stringify({
-            emergencyType: 'RAPID_PANIC_SOS',
-            latitude: currentLat,
-            longitude: currentLng,
-            accuracy: currentAccuracy,
-            batteryLevel: currentBattery
-          })
-        }, 12000);
+        let sosData;
+        if (adopted) {
+          sosData = Object.assign({}, adopted.data || {}, { sessionId: adopted.sessionId });
+        } else {
+          await refreshLiveBattery();
+          const sosRes = await fetchWithTimeout('/api/emergency/instant-sos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + authToken },
+            body: JSON.stringify({
+              emergencyType: 'RAPID_PANIC_SOS',
+              latitude: currentLat,
+              longitude: currentLng,
+              accuracy: currentAccuracy,
+              batteryLevel: currentBattery
+            })
+          }, 12000);
 
-        if (!sosRes.ok) return;
-        const sosData = await sosRes.json();
+          if (!sosRes.ok) return;
+          sosData = await sosRes.json();
+        }
         if (sosData.policeInfo) {
           nearestPoliceInfo = sosData.policeInfo;
           renderPoliceInfoCards();
         }
         if (sosData.sessionId) {
           currentSessionId = sosData.sessionId;
+          startNativeTracking(sosData.sessionId);
           refreshGuardianLinks();
           if (uid) SafePulseCache.invalidateFresh('safepulse_cache_history_' + uid);
 
@@ -3894,6 +4157,7 @@
       }
       if (emergencyStreamTimer) clearInterval(emergencyStreamTimer);
       emergencyStreamTimer = null;
+      stopNativeTracking();
       currentSessionId = null;
       emergencyBreadcrumbPath = [];
       refreshGuardianLinks();
