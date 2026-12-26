@@ -8,10 +8,9 @@ services:
     startCommand: npm start
     healthCheckPath: /health
     envVars:
+      # Supabase session pooler string, set in the dashboard. Never put it here.
       - key: DATABASE_URL
-        fromDatabase:
-          name: safepulse-db
-          property: connectionString
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: REFRESH_TOKEN_SECRET
@@ -25,9 +24,3 @@ services:
         sync: false
       - key: BREVO_SENDER_NAME
         value: SafePulse
-
-databases:
-  - name: safepulse-db
-    plan: free
-    databaseName: guardian
-    user: safepulse
