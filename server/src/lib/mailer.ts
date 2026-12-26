@@ -13,6 +13,13 @@ function escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+const MAIL_DOWN = 'We couldn’t send your code right now. Please try again in a few minutes.';
+
+/** True when the server has what it needs to send email. Shown on /health; never exposes the values. */
+export function isEmailConfigured(): boolean {
+  return Boolean((process.env.BREVO_API_KEY || '').trim() && (process.env.BREVO_SENDER_EMAIL || '').trim());
+}
+
 /**
  * Send a 6-digit SafePulse verification OTP via Brevo's HTTPS transactional API.
  */
@@ -27,20 +34,16 @@ export async function sendVerificationOtpEmail(
 
   if (!apiKey) {
     if (process.env.NODE_ENV === 'production') {
-      return {
-        sent: false,
-        error: 'Email verification is not configured on server (missing BREVO_API_KEY).',
-      };
+      console.error('[Mailer] BREVO_API_KEY is not set, so no verification email can be sent.');
+      return { sent: false, error: MAIL_DOWN };
     }
     console.warn(`[Mailer DEV] BREVO_API_KEY not set. Verification OTP for ${toEmail}: ${otp}`);
     return { sent: false, devOtp: otp };
   }
 
   if (!senderEmail) {
-    return {
-      sent: false,
-      error: 'Email sender not configured on server (missing BREVO_SENDER_EMAIL).',
-    };
+    console.error('[Mailer] BREVO_SENDER_EMAIL is not set, so no verification email can be sent.');
+    return { sent: false, error: MAIL_DOWN };
   }
 
   const safeName = escapeHtml(toName || 'SafePulse Member');
@@ -87,18 +90,12 @@ export async function sendVerificationOtpEmail(
     if (!response.ok) {
       const errorText = await response.text();
       console.error('[Mailer Brevo Error]', response.status, errorText);
-      return {
-        sent: false,
-        error: `Brevo email delivery failed (${response.status}). Check BREVO_API_KEY & verified BREVO_SENDER_EMAIL.`,
-      };
+      return { sent: false, error: MAIL_DOWN };
     }
 
     return { sent: true };
   } catch (err: any) {
     console.error('[Mailer Exception]', err);
-    return {
-      sent: false,
-      error: 'Unable to reach Brevo email service. Please try again shortly.',
-    };
+    return { sent: false, error: MAIL_DOWN };
   }
 }

@@ -16,6 +16,15 @@ services:
         generateValue: true
       - key: REFRESH_TOKEN_SECRET
         generateValue: true
+      - key: NODE_ENV
+        value: production
+      # Needed for sign-up codes. Render asks for these; fill them in the dashboard, never here.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: BREVO_SENDER_EMAIL
+        sync: false
+      - key: BREVO_SENDER_NAME
+        value: SafePulse
 
 databases:
   - name: safepulse-db

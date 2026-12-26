@@ -15,6 +15,7 @@ import checkinRoutes from './routes/checkin.routes';
 import hospitalRoutes from './routes/hospital.routes';
 import adminRoutes from './routes/admin.routes';
 import medicalRoutes from './routes/medical.routes';
+import { isEmailConfigured } from './lib/mailer';
 
 dotenv.config();
 
@@ -68,7 +69,12 @@ app.get('/care', sendPublicPage('care.html'));
 
 // Health check
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', service: 'SafePulse Guardian Server', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'OK',
+    service: 'SafePulse Guardian Server',
+    email: isEmailConfigured() ? 'ready' : 'missing BREVO_API_KEY or BREVO_SENDER_EMAIL',
+    timestamp: new Date().toISOString(),
+  });
 });
 
 // Remote App Version Check for In-App Update Popup
@@ -533,7 +539,10 @@ app.get('/track/:sessionId', (req, res) => {
 </html>`);
 });
 
+// Demo hospitals have a password that is in this public code, and a real medical SOS could be
+// sent to one. They are only created when SEED_DEMO_HOSPITALS=true is set, for local testing.
 async function ensureDemoPartnersSeeded() {
+  if (process.env.SEED_DEMO_HOSPITALS !== 'true') return;
   try {
     const count = await prisma.hospital.count();
     if (count > 0) return;

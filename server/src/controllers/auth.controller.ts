@@ -8,6 +8,15 @@ import { sendVerificationOtpEmail } from '../lib/mailer';
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 const OTP_RESEND_COOLDOWN_MS = 45 * 1000;
+const OTP_MAX_WRONG_TRIES = 5;
+
+// Wrong guesses per code, keyed by user id. Reset whenever a new code is issued.
+const otpWrongTries = new Map<string, number>();
+
+// Anyone can call sign-up, so it must never hand out ADMIN.
+function signUpRole(role: unknown): 'USER' | 'GUARDIAN' {
+  return role === 'GUARDIAN' ? 'GUARDIAN' : 'USER';
+}
 
 function generateOtpCode(): string {
   return String(crypto.randomInt(100000, 1000000));
@@ -81,6 +90,7 @@ function buildAuthResponse(user: any) {
 }
 
 async function issueAndDispatchOtp(userId: string, email: string, fullName: string) {
+  otpWrongTries.delete(userId);
   const otp = generateOtpCode();
   const emailOtpHash = hashOtp(email, otp);
   const emailOtpExpiresAt = new Date(Date.now() + OTP_TTL_MS);
@@ -94,6 +104,16 @@ async function issueAndDispatchOtp(userId: string, email: string, fullName: stri
 
   invalidateAuthCache(updatedUser.email, updatedUser.phone);
   const delivery = await sendVerificationOtpEmail(email, fullName, otp);
+
+  if (delivery.error) {
+    // Nothing reached the inbox, so forget this code. Otherwise the next try hits the
+    // resend cooldown, and sign-in claims a code was sent.
+    await prisma.user.update({
+      where: { id: userId },
+      data: { emailOtpHash: null, emailOtpExpiresAt: null, emailOtpSentAt: null },
+    });
+    invalidateAuthCache(updatedUser.email, updatedUser.phone);
+  }
   return { updatedUser, delivery };
 }
 
@@ -156,7 +176,7 @@ export const register = async (req: Request, res: Response) => {
           data: {
             phone: cleanPhone,
             passwordHash,
-            role: role || 'USER',
+            role: signUpRole(role),
             isVerified: false,
             profile: {
               upsert: {
@@ -172,7 +192,7 @@ export const register = async (req: Request, res: Response) => {
             email: cleanEmail,
             phone: cleanPhone,
             passwordHash,
-            role: role || 'USER',
+            role: signUpRole(role),
             isVerified: false,
             profile: { create: profileData },
           },
@@ -240,6 +260,18 @@ export const verifyEmailOtp = async (req: Request, res: Response) => {
       return res.status(400).json({ message: 'Verification code expired. Please resend a new code.' });
     }
     if (!verifyOtpHash(user.email, cleanOtp, user.emailOtpHash)) {
+      const tries = (otpWrongTries.get(user.id) || 0) + 1;
+      otpWrongTries.set(user.id, tries);
+      if (tries >= OTP_MAX_WRONG_TRIES) {
+        // Stops someone guessing their way through all 6-digit codes.
+        await prisma.user.update({
+          where: { id: user.id },
+          data: { emailOtpHash: null, emailOtpExpiresAt: null },
+        });
+        otpWrongTries.delete(user.id);
+        invalidateAuthCache(user.email, user.phone);
+        return res.status(429).json({ message: 'Too many wrong codes. Please resend a new code.' });
+      }
       return res.status(400).json({ message: 'Invalid verification code. Please check and try again.' });
     }
 
@@ -255,6 +287,7 @@ export const verifyEmailOtp = async (req: Request, res: Response) => {
       include: { profile: true, contacts: { orderBy: { priority: 'asc' } } },
     });
 
+    otpWrongTries.delete(user.id);
     invalidateAuthCache(verifiedUser.email, verifiedUser.phone);
     return res.json(buildAuthResponse(verifiedUser));
   } catch (error) {
